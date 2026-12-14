@@ -1,0 +1,6 @@
+[submodule "firmware/lib/libDaisy"]
+	path = firmware/lib/libDaisy
+	url = https://github.com/electro-smith/libDaisy
+[submodule "firmware/lib/DaisySP"]
+	path = firmware/lib/DaisySP
+	url = https://github.com/electro-smith/DaisySP

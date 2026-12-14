@@ -1,0 +1,11 @@
+// Elenco dei moduli effetto, nell'ordine della LISTA sul pedale.
+// Per aggiungere un effetto: crea src/fx/modules/<nome>.cpp (vedi docs/MODULI.md) e aggiungi qui
+//   OM_MODULE(<Nome>)
+// dove <Nome> è il suffisso di `kInfo_<Nome>` definito nel file del modulo.
+OM_MODULE(Delay)
+OM_MODULE(Reverb)
+OM_MODULE(Chorus)
+OM_MODULE(Phaser)
+OM_MODULE(Tremolo)
+OM_MODULE(Vibrato)
+OM_MODULE(Octaver)

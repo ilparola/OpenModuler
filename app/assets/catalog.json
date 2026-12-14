@@ -1,0 +1,314 @@
+{
+  "formato": "openmoduler-catalogo",
+  "formato_versione": 1,
+  "origine": "firmware/src/fx/modules (generato da app/tool/gen_catalog.dart)",
+  "cpu_base": 10,
+  "cpu_max": 100,
+  "slot": 8,
+  "moduli": [
+    {
+      "id": "DLY",
+      "name": "DELAY",
+      "abbr": "DLY",
+      "color": "#2F7DF6",
+      "cost": 2,
+      "params": [
+        {
+          "key": "time",
+          "name": "TIME",
+          "unit": "ms",
+          "min": 20,
+          "max": 2000,
+          "step": 5,
+          "def": 420,
+          "dec": 0
+        },
+        {
+          "key": "fb",
+          "name": "FEEDBACK",
+          "unit": "%",
+          "min": 0,
+          "max": 95,
+          "step": 1,
+          "def": 35,
+          "dec": 0
+        },
+        {
+          "key": "mix",
+          "name": "MIX",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 25,
+          "dec": 0
+        },
+        {
+          "key": "tone",
+          "name": "TONE",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 60,
+          "dec": 0
+        }
+      ]
+    },
+    {
+      "id": "REV",
+      "name": "RIVERBERO",
+      "abbr": "REV",
+      "color": "#9B5CF6",
+      "cost": 24,
+      "params": [
+        {
+          "key": "decay",
+          "name": "DECAY",
+          "unit": "s",
+          "min": 0.2,
+          "max": 10,
+          "step": 0.1,
+          "def": 2.5,
+          "dec": 1
+        },
+        {
+          "key": "pre",
+          "name": "PRE-DELAY",
+          "unit": "ms",
+          "min": 0,
+          "max": 200,
+          "step": 1,
+          "def": 20,
+          "dec": 0
+        },
+        {
+          "key": "tone",
+          "name": "TONE",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 55,
+          "dec": 0
+        },
+        {
+          "key": "mix",
+          "name": "MIX",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 20,
+          "dec": 0
+        }
+      ]
+    },
+    {
+      "id": "CHO",
+      "name": "CHORUS",
+      "abbr": "CHO",
+      "color": "#19C3D6",
+      "cost": 4,
+      "params": [
+        {
+          "key": "rate",
+          "name": "RATE",
+          "unit": "Hz",
+          "min": 0.05,
+          "max": 5,
+          "step": 0.05,
+          "def": 0.8,
+          "dec": 2
+        },
+        {
+          "key": "depth",
+          "name": "DEPTH",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 50,
+          "dec": 0
+        },
+        {
+          "key": "mix",
+          "name": "MIX",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 50,
+          "dec": 0
+        }
+      ]
+    },
+    {
+      "id": "PHA",
+      "name": "PHASER",
+      "abbr": "PHA",
+      "color": "#FF8A1F",
+      "cost": 3,
+      "params": [
+        {
+          "key": "rate",
+          "name": "RATE",
+          "unit": "Hz",
+          "min": 0.05,
+          "max": 5,
+          "step": 0.05,
+          "def": 0.5,
+          "dec": 2
+        },
+        {
+          "key": "depth",
+          "name": "DEPTH",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 70,
+          "dec": 0
+        },
+        {
+          "key": "fb",
+          "name": "FEEDBACK",
+          "unit": "%",
+          "min": 0,
+          "max": 90,
+          "step": 1,
+          "def": 40,
+          "dec": 0
+        },
+        {
+          "key": "stages",
+          "name": "STAGES",
+          "unit": "",
+          "min": 0,
+          "max": 3,
+          "step": 1,
+          "def": 1,
+          "dec": 0,
+          "options": [
+            "4",
+            "6",
+            "8",
+            "12"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TRM",
+      "name": "TREMOLO",
+      "abbr": "TRM",
+      "color": "#FFD21F",
+      "cost": 1,
+      "params": [
+        {
+          "key": "rate",
+          "name": "RATE",
+          "unit": "Hz",
+          "min": 0.5,
+          "max": 15,
+          "step": 0.1,
+          "def": 5,
+          "dec": 1
+        },
+        {
+          "key": "depth",
+          "name": "DEPTH",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 60,
+          "dec": 0
+        },
+        {
+          "key": "shape",
+          "name": "SHAPE",
+          "unit": "",
+          "min": 0,
+          "max": 2,
+          "step": 1,
+          "def": 0,
+          "dec": 0,
+          "options": [
+            "SINE",
+            "TRI",
+            "SQUARE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "VIB",
+      "name": "VIBRATO",
+      "abbr": "VIB",
+      "color": "#FF5FA8",
+      "cost": 2,
+      "params": [
+        {
+          "key": "rate",
+          "name": "RATE",
+          "unit": "Hz",
+          "min": 0.5,
+          "max": 10,
+          "step": 0.1,
+          "def": 5,
+          "dec": 1
+        },
+        {
+          "key": "depth",
+          "name": "DEPTH",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 40,
+          "dec": 0
+        }
+      ]
+    },
+    {
+      "id": "OCT",
+      "name": "OCTAVER",
+      "abbr": "OCT",
+      "color": "#35D07F",
+      "cost": 2,
+      "params": [
+        {
+          "key": "sub",
+          "name": "SUB -1",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 60,
+          "dec": 0
+        },
+        {
+          "key": "up",
+          "name": "UP +1",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 0,
+          "dec": 0
+        },
+        {
+          "key": "dry",
+          "name": "DRY",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "def": 70,
+          "dec": 0
+        }
+      ]
+    }
+  ]
+}

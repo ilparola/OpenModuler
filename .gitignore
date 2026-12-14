@@ -1,0 +1,51 @@
+# System / editors
+.DS_Store
+.idea/
+.vscode/
+.claude/
+.mcp.json
+*.log
+__pycache__/
+
+# Secrets
+.env*
+*.pem
+*.key
+
+# Hardware: ALLOW-LIST. Only the circuit is public; everything else in this
+# folder (PCB layout, Gerbers, assembly files) is ignored by default.
+/hardware/*
+!/hardware/README.md
+!/hardware/LICENSE
+!/hardware/gen_schematic.py
+!/hardware/check_netlist.py
+!/hardware/netlist-attesa.json
+!/hardware/openmoduler.kicad_pro
+!/hardware/openmoduler.kicad_sch
+!/hardware/openmoduler-schematic.pdf
+!/hardware/sym-lib-table
+!/hardware/lib/
+/hardware/lib/*
+!/hardware/lib/*.kicad_sym
+*.kicad_pcb
+*.kicad_prl
+*gerber*
+*.gbr
+*.drl
+/docs/PCB.md
+/docs/montaggio/schema-cablaggio.html
+/tools/jlc.mjs
+
+# Superseded notes and third-party documents (linked from the docs instead)
+/docs/BOM-prototipo.md
+/docs/Seed3-pinout.png
+/*.pdf
+/Seed3-models.zip
+
+# Build output and local toolchains
+/firmware/build/
+/tools/.venv/
+/tools/arm-gcc/
+/tools/freerouting/
+/app/build/
+/app/.dart_tool/
