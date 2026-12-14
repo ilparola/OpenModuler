@@ -75,7 +75,7 @@ Daisy pin assignments live in [`firmware/src/board.h`](../firmware/src/board.h).
 
 ## Building it
 
-There is a perfboard version that uses through-hole parts. It differs slightly from the schematic above (OPA2134 op-amp and a single 9 V relay). Except for the audio board layout, these guides are in Italian:
+There is a perfboard version that uses through-hole parts. It differs slightly from the schematic above (OPA2134 op-amp, a single 9 V relay and mono output):
 
 - [Hole-by-hole layout of the audio board](../docs/montaggio/basetta-audio.html) (download it and open it in a browser)
 - [Wiring of the digital board](../docs/montaggio/basetta-digitale.md)

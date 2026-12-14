@@ -1,68 +1,68 @@
-# Bypass a relè (true bypass)
+# Relay bypass (true bypass)
 
-> **PCB rev A:** i relè sono due. **K1** gestisce IN → OUT L e scollega il buffer. **K2**, identico, porta il segnale pulito anche su OUT R. Le bobine sono pilotate dallo stesso transistor, ognuna con le sue 2 × 100 Ω e il suo diodo. Lo schema qui sotto descrive il singolo relè della versione su millefori.
+> **Rev A schematic:** there are two relays. **K1** handles IN → OUT L and disconnects the buffer. **K2**, identical, sends the clean signal to OUT R as well. The same transistor drives both coils, each with its own 2 × 100 Ω and its own diode. The diagram below describes the single relay of the perfboard version.
 
-**Obiettivo:** con il pedale acceso, quando non ci sono effetti attivi (o quando premi il bypass), il segnale va **direttamente dal jack IN al jack OUT**. Non passa da buffer, convertitori o DSP.
-Effetto collaterale utile: anche **da spento** il pedale è in bypass. Se il pedale si guasta durante una data, il suono passa comunque.
+**Goal:** with the pedal on, when no effect is active (or when you press bypass), the signal goes **straight from the IN jack to the OUT jack**. It does not pass through the buffer, the converters or the DSP.
+A useful side effect: the pedal is also in bypass **when it is off**. If it fails during a gig, your sound still gets through.
 
-## Componenti
-| Rif. | Componente | Note |
+## Parts
+| Ref | Part | Notes |
 |---|---|---|
-| K1 | Relè di segnale **DPDT, bobina 9 V**, tipo Omron G5V-2-H1-DC9 / Fujitsu RY-9W-K | es. [ProTechTrader 9VDC DPDT](https://www.amazon.it/Protechtrader-non-latching-non-polarized-elettronico-sensibilit%C3%A0/dp/B01JD35LXU) (bobina 405 Ω, circa 21 mA). In alternativa [HK19F-DC9V-SHG](https://www.amazon.it/DC5V-SHG-HK19F-DC12V-SHG-HK19F-DC24V-SHG-Bobina-Potenza/dp/B0D4KS9G1S) |
-| Q1 | Transistor NPN piccolo: 2N3904, BC547 o BC337 | |
-| D2 | Diodo **1N4148** | [Chanzon 100 pz](https://www.amazon.it/Chanzon-1N4148-commutazione-velocit%C3%A0-confezione/dp/B079KJ91JZ). Protegge Q1 dal picco di tensione della bobina |
-| R20 | 1 kΩ | resistenza di base |
-| R21 | 100 kΩ | pull-down di base: durante l'avvio il relè resta a riposo, quindi in bypass |
+| K1 | **DPDT signal relay, 9 V coil**, such as Omron G5V-2-H1-DC9 / Fujitsu RY-9W-K | e.g. [ProTechTrader 9VDC DPDT](https://www.amazon.it/Protechtrader-non-latching-non-polarized-elettronico-sensibilit%C3%A0/dp/B01JD35LXU) (405 Ω coil, about 21 mA). Alternative: [HK19F-DC9V-SHG](https://www.amazon.it/DC5V-SHG-HK19F-DC12V-SHG-HK19F-DC24V-SHG-Bobina-Potenza/dp/B0D4KS9G1S) |
+| Q1 | Small NPN transistor: 2N3904, BC547 or BC337 | |
+| D2 | **1N4148** diode | [Chanzon, 100 pcs](https://www.amazon.it/Chanzon-1N4148-commutazione-velocit%C3%A0-confezione/dp/B079KJ91JZ). Protects Q1 from the coil's voltage spike |
+| R20 | 1 kΩ | base resistor |
+| R21 | 100 kΩ | base pull-down: during start-up the relay stays at rest, so in bypass |
 
-Montaggio: su un pezzetto di millefori (es. 3×7 cm dal kit) vicino ai jack. La piedinatura cambia da modello a modello: segui lo **schemino stampato sul relè** o il suo datasheet, e verifica i contatti con il tester in modalità continuità.
+Assembly: use a small piece of perfboard (e.g. 3×7 cm) near the jacks. The pinout changes from model to model: follow the **diagram printed on the relay** or its datasheet, and check the contacts with a multimeter in continuity mode.
 
-## Schema
+## Diagram
 ```
-                      RELÈ K1 (disegnato a riposo = BYPASS)
+                      RELAY K1 (drawn at rest = BYPASS)
 
- Jack IN (punta) ──┬──────────── COM2 ──○ NC2   (libero)
-                   │                   └─● NO2 ──────────► pad IN   (basetta audio, buffer)
+ IN jack (tip) ────┬──────────── COM2 ──○ NC2   (unused)
+                   │                   └─● NO2 ──────────► IN pad   (audio board, buffer)
                    │
                    └──────────── NC1 ●─┐
- pad OUT (basetta audio) ──────── NO1 ○─┴── COM1 ─────────► Jack OUT (punta)
+ OUT pad (audio board) ────────── NO1 ○─┴── COM1 ─────────► OUT jack (tip)
 
- ● = contatto chiuso a riposo      ○ = aperto a riposo
+ ● = contact closed at rest        ○ = open at rest
 
- Masse dei jack: rimangono collegate a IN_GND / OUT_GND come prima.
+ Jack grounds: they stay connected to IN_GND / OUT_GND as before.
 
- Pilotaggio bobina:
-   VIN (+8.7 V, pad VIN) ──┬───────────── bobina K1 (+)
+ Coil drive:
+   VIN (+8.7 V, VIN pad) ──┬───────────── K1 coil (+)
                            │                    │
-                         D2 1N4148 (catodo verso VIN)
+                         D2 1N4148 (cathode towards VIN)
                            │                    │
-                           └───────────── bobina K1 (−) ── collettore Q1
-   Daisy pin 7 (D6) ── R20 1k ──┬── base Q1
+                           └───────────── K1 coil (−) ── Q1 collector
+   Daisy pin 7 (D6) ── R20 1k ──┬── Q1 base
                                 R21 100k
                                 │
-                              DGND ──────────────────────── emettitore Q1
+                              DGND ──────────────────────── Q1 emitter
 ```
 
-| Stato | Bobina | Percorso del segnale |
+| State | Coil | Signal path |
 |---|---|---|
-| **Bypass** (riposo, anche da spento) | spenta | IN → NC1 → COM1 → OUT. Il buffer è scollegato dalla chitarra (NO2 aperto), quindi il segnale non viene toccato |
-| **Effetti attivi** | alimentata (D6 alto) | IN → COM2 → NO2 → buffer → Daisy → pad OUT → NO1 → COM1 → OUT |
+| **Bypass** (at rest, also when off) | off | IN → NC1 → COM1 → OUT. The buffer is disconnected from the guitar (NO2 open), so the signal is left untouched |
+| **Effects active** | powered (D6 high) | IN → COM2 → NO2 → buffer → Daisy → OUT pad → NO1 → COM1 → OUT |
 
-Il secondo contatto (polo 2) stacca il buffer dalla chitarra in bypass. Così anche il carico di 1 MΩ dello stadio d'ingresso sparisce.
+The second contact (pole 2) disconnects the buffer from the guitar in bypass. This also removes the 1 MΩ load of the input stage.
 
-## Logica firmware
-- **Bypass automatico:** se nel preset corrente tutti gli slot sono OFF, il relè va a riposo e il segnale passa diretto. Appena accendi un effetto, il relè si attiva.
-- **Bypass manuale:** pressione lunga sul footswitch.
-- **Anti-click:**
-  - per attivare l'effetto: uscita DSP muta → relè ON → attesa di 10 ms (il relè impiega circa 5 ms a commutare) → fade-in di 15 ms;
-  - per andare in bypass: fade-out di 15 ms → relè OFF.
-- **Code di delay e riverbero:** opzione per preset "code in bypass".
-  - Con l'opzione attiva, al bypass il relè resta attivo per qualche secondo, il DSP smette di mandare il segnale pulito negli effetti e lascia esaurire le code. Quando l'uscita è sotto −60 dB (o dopo al massimo 5 s), il relè passa al bypass.
-  - Senza l'opzione, le code si tagliano subito.
-- All'accensione il relè resta a riposo (bypass) finché il firmware non è partito, grazie a R21.
+## Firmware logic
+Build the firmware with `make OM_BENCH=0`: the default build is for a bare Daisy with no relay.
 
-## Collegamenti aggiuntivi alla basetta digitale
-| Da | A |
+- **Automatic bypass:** if every slot in the current preset is OFF, the relay goes to rest and the signal passes straight through. As soon as you turn on an effect, the relay switches on.
+- **Manual bypass:** press the left footswitch (FS1). It acts immediately.
+- **Click-free switching:**
+  - to turn effects on: DSP output muted → relay ON → wait 10 ms (the relay takes about 5 ms to switch) → 15 ms fade-in;
+  - to go to bypass: 15 ms fade-out → relay OFF.
+- **Delay and reverb tails:** for now they are cut when you go to bypass. A per-preset "tails in bypass" option is an idea for later: the relay would stay on, with the DSP no longer feeding the clean signal to the effects, until the output drops below −60 dB (or for 5 s at most).
+- At power-on the relay stays at rest (bypass) until the firmware has started, thanks to R21.
+
+## Extra connections to the digital board
+| From | To |
 |---|---|
-| Daisy pin 7 (D6) | R20 (base Q1) |
-| DGND (Daisy pin 40) | emettitore Q1, R21 |
-| pad VIN (basetta audio) | bobina K1 (+), catodo D2 |
+| Daisy pin 7 (D6) | R20 (Q1 base) |
+| DGND (Daisy pin 40) | Q1 emitter, R21 |
+| VIN pad (audio board) | K1 coil (+), D2 cathode |

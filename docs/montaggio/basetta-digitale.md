@@ -1,10 +1,10 @@
-# Basetta DIGITALE — cablaggio
+# DIGITAL board: wiring
 
-Il Daisy Seed3 va su **due strip femmina da 20 pin**, distanti **6 fori** (15.24 mm, cioè 0.6"). Così si toglie senza dissaldare.
-Display, encoder, footswitch e jack sono collegati con fili saldati sui pad della strip, sul lato saldature, accanto al pin indicato.
+The Daisy Seed3 sits on **two 20-pin female headers**, **6 holes** apart (15.24 mm, or 0.6"), so you can remove it without desoldering.
+The display, encoder, footswitches and jacks connect with wires soldered to the header pads, on the solder side, next to the pin shown.
 
-## Display GC9A01 (strip femmina da 8 sulla basetta, o fili diretti)
-| Display | Daisy (pin fisico) | Nome |
+## GC9A01 display (8-pin female header on the board, or direct wires)
+| Display | Daisy (physical pin) | Name |
 |---|---|---|
 | VCC | 38 | 3V3 Digital |
 | GND | 40 | DGND |
@@ -13,59 +13,61 @@ Display, encoder, footswitch e jack sono collegati con fili saldati sui pad dell
 | DC | 10 | D9 |
 | CS | 8 | D7 |
 | RST | 3 | D2 |
-| BLK (se presente) | 4 | D3 (oppure a 3V3 per tenerlo sempre acceso) |
+| BLK (if present) | 4 | D3 (or 3V3 to keep it always on) |
 
-Fili al display **corti (< 10 cm)** e lontani dalla basetta audio.
+Keep the display wires **short (< 10 cm)** and away from the audio board.
 
-## Encoder (EC11, 5 piedini)
+## Encoder (EC11, 5 pins)
 | Encoder | Daisy |
 |---|---|
 | A | 22 (D15) |
 | B | 23 (D16) |
-| C (comune, piedino centrale del lato a 3) | 40 (DGND) |
-| SW (uno dei due piedini del lato a 2) | 24 (D17) |
-| SW (l'altro) | 40 (DGND) |
+| C (common, middle pin on the 3-pin side) | 40 (DGND) |
+| SW (either pin on the 2-pin side) | 24 (D17) |
+| SW (the other one) | 40 (DGND) |
 
-Le resistenze di pull-up sono quelle interne del Daisy, attivate dal firmware. Non servono componenti.
+The pull-up resistors are the Daisy's internal ones, enabled by the firmware. No extra parts are needed.
 
-## Footswitch (momentaneo)
-| Footswitch | Daisy |
-|---|---|
-| terminale 1 | 5 (D4) |
-| terminale 2 | 40 (DGND) |
-
-## LED di stato (facoltativo)
-Daisy pin 35 (D28) → resistenza 1 kΩ → anodo del LED (gamba lunga). Catodo → DGND.
-
-## Collegamenti con la basetta AUDIO
-| Basetta audio (pad) | Daisy | Note |
+## Footswitches (two, momentary)
+| Footswitch | Terminal 1 | Terminal 2 |
 |---|---|---|
-| AIN | 16 (Audio In 1) | filo corto, se possibile intrecciato con AGND |
-| AOUT | 18 (Audio Out 1) | idem |
-| AGND | 20 (AGND) | massa del segnale audio |
-| VIN | 39 (VIN) | +9 V dopo il diodo |
-| DGND | 40 (DGND) | massa di alimentazione |
+| FS1: BYPASS (left) | 5 (D4) | 40 (DGND) |
+| FS2: NEXT/PREV (right) | 6 (D5) | 40 (DGND) |
 
-## Jack (pannello)
-| Jack | Basetta audio |
+## Status LED (optional)
+Daisy pin 35 (D28) → 1 kΩ resistor → LED anode (long leg). Cathode → DGND.
+
+## Connections to the AUDIO board
+| Audio board (pad) | Daisy | Notes |
+|---|---|---|
+| AIN | 16 (Audio In 1) | short wire, twisted with AGND if possible |
+| AOUT | 18 (Audio Out 1) | same |
+| AGND | 20 (AGND) | audio signal ground |
+| VIN | 39 (VIN) | +9 V after the diode |
+| DGND | 40 (DGND) | power ground |
+
+The relay is driven from Daisy pin 7 (D6): see [bypass-rele.md](bypass-rele.md).
+
+## Jacks (panel)
+| Jack | Audio board |
 |---|---|
-| IN, punta | pad IN |
-| IN, manicotto | pad IN_GND |
-| OUT, punta | pad OUT |
-| OUT, manicotto | pad OUT_GND |
-| DC 9 V, centro (−) | pad DC− |
-| DC 9 V, manicotto (+) | pad DC+ |
+| IN, tip | IN pad |
+| IN, sleeve | IN_GND pad |
+| OUT, tip | OUT pad |
+| OUT, sleeve | OUT_GND pad |
+| 9 V DC, centre (−) | DC− pad |
+| 9 V DC, sleeve (+) | DC+ pad |
 
-> Lo standard dei pedali è **centro negativo**. Prima di collegare il Daisy controlla con il multimetro: tra DC+ e DC− devono esserci circa **+9 V**.
+> The standard for pedals is **centre negative**. Before connecting the Daisy, check with a multimeter: you should read about **+9 V** between DC+ and DC−.
 
-## Ordine di prova
-1. **Solo Daisy via USB** (senza basetta audio): carica "Blink", poi il test del display e il test di encoder e footswitch.
-2. **Basetta audio da sola**, senza Daisy e senza op-amp nello zoccolo. Collega il 9 V e misura:
-   - zoccolo pin 8: circa 8.7 V (9 V meno la caduta sul diodo);
-   - pad VIN: circa 8.7 V;
-   - bus AREF (es. foro (6,2)): circa 4.4 V.
-3. Inserisci l'OPA2134 e misura il pin 1: circa 4.4 V.
-4. Collega il Daisy e carica il firmware **passthrough**. Prova chitarra → pedale → ToneX.
-5. Primo effetto (tremolo) controllato dall'encoder.
+## Test order
+1. **Daisy alone over USB** (no audio board): load "Blink", then test the display, and then the encoder and footswitches.
+2. **Audio board alone**, without the Daisy and without the op-amp in its socket. Connect the 9 V supply and measure:
+   - socket pin 8: about 8.7 V (9 V minus the diode drop);
+   - VIN pad: about 8.7 V;
+   - AREF bus (e.g. hole (6,2)): about 4.4 V.
+3. Insert the OPA2134 and measure pin 1: about 4.4 V.
+4. Connect the Daisy and load a **passthrough** firmware. Try guitar → pedal → ToneX.
+5. First effect (tremolo), controlled by the encoder.
 
-> **Bypass:** i jack passano dal relè. Vedi [bypass-rele.md](bypass-rele.md). Il collegamento "Jack → basetta audio" qui sopra vale solo per le prove senza relè.
+> **Bypass:** the jacks go through the relay. See [bypass-rele.md](bypass-rele.md). The direct "Jack → audio board" wiring above is only for testing without the relay.
