@@ -37,6 +37,7 @@ __pycache__/
 /tools/jlc.mjs
 
 # Superseded notes and third-party documents (linked from the docs instead)
+/docs/firmware-tappa3-schermate.png
 /docs/BOM-prototipo.md
 /docs/Seed3-pinout.png
 /*.pdf

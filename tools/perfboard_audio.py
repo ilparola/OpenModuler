@@ -76,8 +76,8 @@ bare((25, 1), (25, 13))
 IC("U1", "OPA2134PA", 14, 6, {"1": "BUF", "2": "BUF", "3": "N2", "4": G,
                                "8": V, "7": "INV", "6": "NEG", "5": A})
 add("CD1", "Cdec", "100nF", {"1": (17, 6), "2": (14, 9)}, {"1": V, "2": G}, shared=True)
-PAD("IN", (0, 10), "JIN", "IN: punta del jack d'ingresso (chitarra)")
-PAD("IN_GND", (0, 13), G, "massa jack d'ingresso")
+PAD("IN", (0, 10), "JIN", "IN: input jack tip (guitar)")
+PAD("IN_GND", (0, 13), G, "input jack ground")
 bare((0, 10), (2, 10))
 R("R1", "2M2", (1, 10), (1, 13), "JIN", G)
 C("C1", "10uF", (3, 10), (2, 10), "N1", "JIN", "elec")
@@ -139,11 +139,11 @@ R("R11", "100R", (14, 17), (18, 17), "O1", "JOUT")
 bare((18, 17), (20, 17))
 R("R12", "100k", (19, 17), (19, 21), "JOUT", G)
 bare((19, 21), (19, 23))
-PAD("OUT", (20, 17), "JOUT", "OUT: punta del jack d'uscita (→ ToneX)")
-PAD("OUT_GND", (17, 23), G, "massa jack d'uscita")
+PAD("OUT", (20, 17), "JOUT", "OUT: output jack tip (→ ToneX)")
+PAD("OUT_GND", (17, 23), G, "output jack ground")
 
 # ---------------------------------------------------------------- alimentazione
-PAD("DC+", (21, 20), "DCIN", "+9V dal jack DC (manicotto, centro negativo)")
+PAD("DC+", (21, 20), "DCIN", "+9V from the DC socket (sleeve, centre negative)")
 bare((21, 20), (21, 22))
 D("D1", "1N5817", (21, 22), (25, 22), "DCIN", "V9")
 bare((25, 22), (29, 22), (29, 20))
@@ -151,7 +151,7 @@ PAD("VIN", (26, 22), "V9", "→ Daisy pin 39 (VIN)")
 C("C11", "100uF", (27, 22), (27, 23), "V9", G, "elec")
 R("R13", "10R", (29, 17), (29, 20), V, "V9")
 bare((29, 0), (29, 17))
-PAD("DC-", (23, 23), G, "massa dal jack DC (centro)")
+PAD("DC-", (23, 23), G, "ground from the DC socket (centre)")
 PAD("DGND", (29, 23), G, "→ Daisy pin 40 (DGND)")
 
 
@@ -405,14 +405,14 @@ def wire_rows():
     rows = []
     for i, wv in enumerate(wires, 1):
         pts = " → ".join(f"({x},{y})" for x, y in wv["pts"])
-        rows.append((i, "ponticello isolato (sopra)" if wv["kind"] == "jump" else "filo nudo (sotto)",
+        rows.append((i, "insulated jumper (top)" if wv["kind"] == "jump" else "bare wire (bottom)",
                      pts, wv.get("label") or wire_net(wv)))
     return rows
 
 
-KIND_IT = {"IC": "Op-amp DIP-8 su zoccolo", "D": "Diodo", "R": "Resistenza", "Ccer": "Cond. ceramico",
-           "Cfilm": "Cond. film", "Celec": "Cond. elettrolitico", "Cdec": "100nF lato saldature pin8↔pin4",
-           "PAD": "Punto di collegamento"}
+KIND_LABEL = {"IC": "DIP-8 op-amp in socket", "D": "Diode", "R": "Resistor", "Ccer": "Ceramic capacitor",
+           "Cfilm": "Film capacitor", "Celec": "Electrolytic capacitor", "Cdec": "100nF on solder side, pin 8 ↔ pin 4",
+           "PAD": "Connection point"}
 
 css = """
 :root{--bg:#f8f9fa;--fg:#212529;--muted:#6c757d;--card:#fff;--line:#dee2e6;--pcb:#1f5f3f;--pad:#c9a227}
@@ -441,33 +441,33 @@ th{background:var(--bg)} code{font-size:12px}
 """
 
 legend_bottom = "".join(f'<span><i class="sw" style="background:{c}"></i>{n}</span>' for n, c in
-                        [("+9V_A", NETCOL["V9A"]), ("+9V grezzo", NETCOL["V9"]), ("GND", NETCOL["GND"]),
-                         ("AREF (4.5V)", NETCOL["AREF"]), ("BIAS div.", NETCOL["BIASDIV"]), ("segnale", "#868e96"),
+                        [("+9V_A", NETCOL["V9A"]), ("raw +9V", NETCOL["V9"]), ("GND", NETCOL["GND"]),
+                         ("AREF (4.5V)", NETCOL["AREF"]), ("BIAS div.", NETCOL["BIASDIV"]), ("signal", "#868e96"),
                          ("100nF pin8↔pin4", "#f08c00")])
 
-doc = f"""<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Basetta audio</title><style>{css}</style></head><body><main>
-<h1>OpenModuler — basetta AUDIO</h1>
-<p class="muted">1 ingresso per chitarra ad alta impedenza (datasheet Seed3 fig. 3.4, un solo OPA2134PA), bias a 4.5 V, uscita passiva verso il ToneX, alimentazione 9 V.
-Griglia: colonna x (0 a sinistra) · riga y (0 in alto), vista lato componenti. Basetta: {W}×{H} fori (7×9 cm in orizzontale). Layout generato e verificato da <code>tools/perfboard_audio.py</code>.</p>
-<div class="warn"><b>Verificato automaticamente:</b> {len(nets_expected)} reti, ogni rete collegata, nessun corto tra reti diverse, nessun foro con due terminali.</div>
+doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenModuler: audio board</title><style>{css}</style></head><body><main>
+<h1>OpenModuler: AUDIO board</h1>
+<p class="muted">One high-impedance guitar input (Seed3 datasheet fig. 3.4, a single OPA2134PA), 4.5 V bias, passive output to the ToneX, 9 V supply.
+Grid: column x (0 at the left) · row y (0 at the top), seen from the component side. Board: {W}×{H} holes (7×9 cm, landscape). Layout generated and checked by <code>tools/perfboard_audio.py</code>.</p>
+<div class="warn"><b>Checked automatically:</b> {len(nets_expected)} nets, every net connected, no shorts between different nets, no hole with two leads.</div>
 
-<h2>1 · Lato componenti</h2>
-<p class="muted">Arancione = ponticello <b>isolato</b> sopra la basetta (collega solo i due estremi). Quadrati bianchi = punti dove saldare i fili verso jack, DC e Daisy.</p>
+<h2>1 · Component side</h2>
+<p class="muted">Orange = <b>insulated</b> jumper on top of the board (connects only its two ends). White squares = points where you solder the wires to the jacks, DC socket and Daisy.</p>
 <div class="card">{svg(False)}</div>
 
-<h2>2 · Lato saldature (basetta girata, specchiata)</h2>
+<h2>2 · Solder side (board flipped, mirrored)</h2>
 <p class="muted legend">{legend_bottom}</p>
-<p class="muted">Ogni linea è un filo nudo (o una scia di stagno) che collega <b>tutti</b> i fori che attraversa. Le linee tratteggiate arancioni sono i 100nF di disaccoppiamento saldati direttamente tra pin 8 e pin 4 di ogni zoccolo (terminali con guaina isolante).</p>
+<p class="muted">Each line is a bare wire (or a solder trace) that connects <b>all</b> the holes it crosses. The dashed orange line is the 100nF decoupling capacitor, soldered directly between pin 8 and pin 4 of the socket (with insulating sleeve on its leads).</p>
 <div class="card">{svg(True)}</div>
 
-<h2>3 · Componenti e posizioni</h2>
-<div class="card"><table><tr><th>Rif.</th><th>Tipo</th><th>Valore</th><th>Fori (x,y)</th></tr>
-{''.join(f'<tr><td><b>{html.escape(r)}</b></td><td>{KIND_IT[k]}</td><td>{html.escape(v)}</td><td><code>{html.escape(pos)}</code></td></tr>' for r,k,v,pos in bom_rows())}
+<h2>3 · Parts and positions</h2>
+<div class="card"><table><tr><th>Ref</th><th>Type</th><th>Value</th><th>Holes (x,y)</th></tr>
+{''.join(f'<tr><td><b>{html.escape(r)}</b></td><td>{KIND_LABEL[k]}</td><td>{html.escape(v)}</td><td><code>{html.escape(pos)}</code></td></tr>' for r,k,v,pos in bom_rows())}
 </table></div>
 
-<h2>4 · Fili</h2>
-<div class="card"><table><tr><th>#</th><th>Tipo</th><th>Percorso</th><th>Rete</th></tr>
+<h2>4 · Wires</h2>
+<div class="card"><table><tr><th>#</th><th>Type</th><th>Path</th><th>Net</th></tr>
 {''.join(f'<tr><td>{i}</td><td>{t}</td><td><code>{html.escape(p)}</code></td><td>{html.escape(n)}</td></tr>' for i,t,p,n in wire_rows())}
 </table></div>
 </main></body></html>"""

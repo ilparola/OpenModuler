@@ -28,7 +28,7 @@ OpenModuler puts your modulation, delay and reverb in one box and organises them
 - **Easy to extend:** an effect is one C++ file, and the pedal's menus and the app find it on their own
 
 <p align="center">
-  <img src="docs/firmware-tappa3-schermate.png" width="640" alt="Screens of the pedal's round display">
+  <img src="docs/pedal-screens.png" width="760" alt="The pedal's round display: live screen, next song, bypass, choosing a slot, choosing a parameter, setting its value">
 </p>
 
 ## What's in the repository
