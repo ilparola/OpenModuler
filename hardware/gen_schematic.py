@@ -29,7 +29,8 @@ def copy_libs():
         if (LIB / "3dmodels").exists():
             shutil.rmtree(LIB / "3dmodels")
         shutil.copytree(JLC / "3dmodels", LIB / "3dmodels")
-    syms = sorted(p.stem for p in LIB.glob("JLC-MCP-*.kicad_sym"))
+    # solo le librerie usate dallo schema: sono le uniche pubblicate nel repository (vedi .gitignore)
+    syms = sorted({p["lib_id"].split(":")[0] for p in PARTS if p["lib_id"].startswith("JLC-MCP-")})
     (HW / "sym-lib-table").write_text("(sym_lib_table\n  (version 7)\n" + "".join(
         f'  (lib (name "{s}")(type "KiCad")(uri "${{KIPRJMOD}}/lib/{s}.kicad_sym")(options "")(descr "JLC MCP"))\n' for s in syms) + ")\n")
     std_sym = ["Device", "Connector_Generic", "Amplifier_Operational", "power"]

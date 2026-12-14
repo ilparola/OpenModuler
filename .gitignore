@@ -26,7 +26,10 @@ __pycache__/
 !/hardware/sym-lib-table
 !/hardware/lib/
 /hardware/lib/*
-!/hardware/lib/*.kicad_sym
+# only the three symbol libraries the schematic uses
+!/hardware/lib/JLC-MCP-Diodes.kicad_sym
+!/hardware/lib/JLC-MCP-Misc.kicad_sym
+!/hardware/lib/JLC-MCP-Transistors.kicad_sym
 *.kicad_pcb
 *.kicad_prl
 *gerber*

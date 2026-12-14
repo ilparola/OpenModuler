@@ -15,7 +15,7 @@ The complete schematic of the pedal, built around a [Daisy Seed3](https://electr
 | `gen_schematic.py` | **source of the schematic**: parts and nets are defined here |
 | `netlist-attesa.json` | expected netlist, written by the generator |
 | `check_netlist.py` | compares KiCad's netlist with the expected one |
-| `lib/` | schematic symbols |
+| `lib/` | schematic symbols for the diodes, relays and transistor (no PCB footprints) |
 
 The schematic uses net labels instead of drawn wires: pins with the same label are connected.
 
