@@ -12,16 +12,19 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   file_selector: ^1.1.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  image: ^4.13.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/catalog.json
+    - assets/brand/icon.png
   fonts:
     - family: Inter
       fonts:

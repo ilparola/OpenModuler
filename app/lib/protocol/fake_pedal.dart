@@ -28,6 +28,12 @@ class FakePedal implements MidiTransport {
   int current = 0;
   bool bypass = false;
 
+  /// Copia di lavoro del brano attuale (come Ui::work_ nel firmware); null = uguale al salvato.
+  Song? work;
+  int edits = 0;
+  bool get dirty => work != null;
+  Song get currentWork => work ?? setlist.songs[current];
+
   /// Per i test: se vero, il pedale non risponde più.
   bool mute = false;
 
@@ -57,19 +63,34 @@ class FakePedal implements MidiTransport {
       return; // il firmware ignora i SysEx non validi: l'app andrà in timeout
     }
     final reply = _handle(f);
+    final state = _stateAfter;
+    _stateAfter = false;
     Future.delayed(latency, () {
-      if (!_out.isClosed) _out.add(encodeFrame(reply));
+      if (_out.isClosed) return;
+      _out.add(encodeFrame(reply));
+      if (state) _emitState(); // come il firmware: STATO dopo la risposta, se è cambiato qualcosa
     });
   }
 
   /// Simula FS2 sul pedale: brano successivo, con messaggio di STATO spontaneo.
   void pressNext() {
     if (current < setlist.songs.length - 1) current++;
+    work = null;
     _emitState();
   }
 
+  /// Simula una modifica con l'encoder sul pedale (come la MANOPOLA): cambia il primo parametro.
+  void turnKnob(int slot, String key, double v) {
+    work ??= setlist.songs[current].copy();
+    work!.slots[slot]!.params[key] = v;
+    edits = (edits + 1) & 0xFF;
+    _emitState();
+  }
+
+  bool _stateAfter = false;
+
   void _emitState() {
-    final st = PedalState(song: current, bypass: bypass, dirty: false, scene: 0);
+    final st = PedalState(song: current, bypass: bypass, dirty: dirty, scene: 0, edits: edits);
     _out.add(encodeFrame(Frame(Cmd.state, 0, st.encode())));
   }
 
@@ -122,7 +143,9 @@ class FakePedal implements MidiTransport {
           setlist = Setlist(name: _wName!, songs: w.cast<Song>());
           _wSongs = null;
           flashWrites++;
-          if (current >= setlist.songs.length) current = 0;
+          if (current >= setlist.songs.length) current = 0; // come il firmware: resta sul brano
+          work = null;
+          _stateAfter = true;
           return _ack(f, Status.ok);
         case Cmd.writeAbort:
           _wSongs = null;
@@ -132,14 +155,18 @@ class FakePedal implements MidiTransport {
           if (st != Status.ok) return _ack(f, st);
           if (i >= setlist.songs.length) return _ack(f, Status.badIndex);
           setlist.songs[i] = s!;
+          if (i == current) work = null;
           flashWrites++;
+          _stateAfter = true;
           return _ack(f, Status.ok);
         case Cmd.setParam:
+          // come il firmware: solo il brano attuale, solo la copia di lavoro (non salvata)
           final r = ByteReader(f.payload);
           final si = r.u8(), sl = r.u8(), pi = r.u8();
           final v = r.f32();
-          if (si >= setlist.songs.length || sl >= catalog.slots) return _ack(f, Status.badIndex);
-          final slot = setlist.songs[si].slots[sl];
+          if (si != current || sl >= catalog.slots) return _ack(f, Status.badIndex);
+          final w = work ??= setlist.songs[current].copy();
+          final slot = w.slots[sl];
           final m = slot == null ? null : catalog.byId(slot.fx);
           if (m == null || pi >= m.params.length) return _ack(f, Status.badIndex);
           slot!.params[m.params[pi].key] = m.params[pi].snap(v);
@@ -148,7 +175,22 @@ class FakePedal implements MidiTransport {
           final i = ByteReader(f.payload).u8();
           if (i >= setlist.songs.length) return _ack(f, Status.badIndex);
           current = i;
+          work = null;
+          _stateAfter = true;
           return _ack(f, Status.ok);
+        case Cmd.liveSong:
+          final (i, s, st) = _readSong(f.payload);
+          if (st != Status.ok) return _ack(f, st);
+          if (i >= setlist.songs.length) return _ack(f, Status.badIndex);
+          current = i;
+          setlist.songs[i]
+            ..title = s!.title
+            ..bpm = s.bpm;
+          work = s;
+          _stateAfter = true;
+          return _ack(f, Status.ok);
+        case Cmd.getLive:
+          return _data(f, encodeSong(current, currentWork, catalog));
         default:
           return _ack(f, Status.unknownCommand);
       }

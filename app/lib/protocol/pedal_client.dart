@@ -98,6 +98,10 @@ class PedalClient {
     return Catalog(cpuBase: info.cpuBase, cpuMax: info.cpuMax, slots: info.slots, modules: modules);
   }
 
+  /// Il brano [index] com'è salvato sul pedale.
+  Future<(int, Song)> readSong(int index, Catalog c) async =>
+      decodeSong((await request(Cmd.getSong, Uint8List.fromList([index]))).payload, c);
+
   Future<Setlist> readSetlist(Catalog c, {Progress? progress}) async {
     final (name, count, _) = decodeSetlistHeader((await request(Cmd.getSetlist)).payload);
     final songs = <Song>[];
@@ -139,6 +143,13 @@ class PedalClient {
   /// Cambia un parametro dal vivo, senza salvare (si sente subito sul pedale).
   Future<void> setParam(int song, int slot, int param, double value) =>
       request(Cmd.setParam, encodeSetParam(song, slot, param, value));
+
+  /// Sostituisce la copia di lavoro del brano [index] (lo seleziona se serve): si sente subito,
+  /// il pedale mostra "NON SALVATO". Niente flash: per salvare c'è [putSong].
+  Future<void> liveSong(int index, Song s, Catalog c) => request(Cmd.liveSong, encodeSong(index, s, c));
+
+  /// La copia di lavoro del brano attuale sul pedale (con le modifiche fatte con l'encoder).
+  Future<(int, Song)> readLive(Catalog c) async => decodeSong((await request(Cmd.getLive)).payload, c);
 
   /// Porta il pedale sul brano [index].
   Future<void> selectSong(int index) => request(Cmd.selectSong, Uint8List.fromList([index]));

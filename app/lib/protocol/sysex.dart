@@ -4,6 +4,7 @@
 //
 // 7D = ID "non commerciale" della MIDI Association; 4F 4D = "OM".
 // I dati sono byte a 8 bit impacchettati a gruppi di 7 → 8 (vedi pack7).
+import 'dart:convert';
 import 'dart:typed_data';
 
 const int kSysexStart = 0xF0;
@@ -92,13 +93,28 @@ Frame decodeFrame(List<int> m) {
 /// Divide un flusso MIDI grezzo in messaggi SysEx completi (utile per i trasporti che
 /// consegnano i byte a pezzi, come USB MIDI a pacchetti da 3 byte).
 class SysexAssembler {
+  SysexAssembler({this.onText});
+
+  /// Righe di testo fuori dai SysEx (il log del pedale sulla seriale USB).
+  final void Function(String line)? onText;
   final _buf = <int>[];
+  final _text = <int>[];
   bool _in = false;
 
-  /// Restituisce i messaggi completati da [bytes]. I byte fuori dai SysEx (note, clock...) sono ignorati.
+  /// Restituisce i messaggi completati da [bytes]. I byte fuori dai SysEx (note, clock, log) non sono messaggi.
   List<Uint8List> add(List<int> bytes) {
     final out = <Uint8List>[];
     for (final b in bytes) {
+      if (!_in && b != kSysexStart && onText != null) {
+        if (b == 0x0A) {
+          final line = utf8.decode(_text, allowMalformed: true).trimRight();
+          _text.clear();
+          if (line.isNotEmpty) onText!(line);
+        } else if (_text.length < 400) {
+          _text.add(b);
+        }
+        continue;
+      }
       if (b == kSysexStart) {
         _buf
           ..clear()

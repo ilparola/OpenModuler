@@ -1,11 +1,13 @@
 // Finestra principale: barra dei comandi, setlist a sinistra, editor al centro, display a destra.
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../model/library.dart';
 import '../model/setlist.dart';
 import '../model/setlist_file.dart';
 import 'display_painter.dart';
@@ -25,74 +27,145 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   AppState get s => widget.state;
   DisplayMode _mode = DisplayMode.live;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    // alla chiusura: scrive il file e salva sul pedale le ultime modifiche
+    _life = AppLifecycleListener(onExitRequested: () async {
+      await s.flushSave();
+      await s.flushPedal();
+      return AppExitResponse.exit;
+    });
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
       backgroundColor: error ? const Color(0xFF5A1D1A) : null,
       behavior: SnackBarBehavior.floating,
-      width: 520,
+      width: 560,
     ));
   }
 
-  Future<bool> _confirmDiscard() async {
-    if (!s.dirty) return true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Modifiche non salvate'),
-        content: Text('La setlist "${s.setlist.name}" ha modifiche non salvate. Vuoi scartarle?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annulla')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Scarta le modifiche')),
-        ],
-      ),
-    );
-    return ok ?? false;
-  }
-
-  Future<void> _new() async {
-    if (await _confirmDiscard()) s.newSetlist();
-  }
-
-  Future<void> _demo() async {
-    if (await _confirmDiscard()) s.loadDemo();
-  }
-
-  Future<void> _open() async {
-    if (!await _confirmDiscard()) return;
+  Future<void> _import() async {
     final f = await openFile(acceptedTypeGroups: [_typeGroup]);
     if (f == null) return;
     try {
-      await s.openFile(f.path);
+      await s.importFile(f.path);
       final p = s.setlist.problems(s.catalog);
-      _snack(p.isEmpty ? 'Aperto ${s.fileName}.' : 'Aperto ${s.fileName}: ${p.length} avvisi (vedi a destra).');
+      _snack(p.isEmpty ? 'Importata "${s.setlist.name}" nella libreria.' : 'Importata "${s.setlist.name}": ${p.length} avvisi (vedi a destra).');
     } on FormatException catch (e) {
-      _snack('Impossibile aprire il file: ${e.message}', error: true);
+      _snack('Impossibile importare il file: ${e.message}', error: true);
     } on FileSystemException catch (e) {
       _snack('Impossibile leggere il file: ${e.message}', error: true);
     }
   }
 
-  Future<void> _save({bool as = false}) async {
-    var path = s.filePath;
-    if (as || path == null) {
-      final name = '${s.setlist.name.trim().isEmpty ? 'setlist' : s.setlist.name.trim()}.$kSetlistExtension';
-      final loc = await getSaveLocation(acceptedTypeGroups: [_typeGroup], suggestedName: name);
-      if (loc == null) return;
-      path = loc.path;
-      if (!path.contains('.')) path = '$path.$kSetlistExtension';
-    }
+  Future<void> _export() async {
+    final name = '${s.setlist.name.trim().isEmpty ? 'setlist' : s.setlist.name.trim()}.$kSetlistExtension';
+    final loc = await getSaveLocation(acceptedTypeGroups: [_typeGroup], suggestedName: name);
+    if (loc == null) return;
+    var path = loc.path;
+    if (!path.contains('.')) path = '$path.$kSetlistExtension';
     try {
-      await s.saveFile(path);
-      _snack('Salvato ${s.fileName}.');
+      await s.exportFile(path);
+      _snack('Esportata in ${path.split(Platform.pathSeparator).last}.');
     } on FileSystemException catch (e) {
-      _snack('Impossibile salvare: ${e.message}', error: true);
+      _snack('Impossibile esportare: ${e.message}', error: true);
     }
   }
 
-  Future<void> _readPedal() async {
-    if (await _confirmDiscard()) await s.readFromPedal();
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Eliminare "${s.setlist.name}"?'),
+        content: const Text('La setlist viene tolta dalla libreria (il file viene cancellato). Il pedale non cambia.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Elimina')),
+        ],
+      ),
+    );
+    if (ok == true) await s.deleteCurrent();
+  }
+
+  /// Carica sul pedale la setlist aperta, dopo aver chiesto conferma: sovrascrive quella che c'è.
+  Future<void> _loadOntoPedal() async {
+    final p = s.pedalSetlist;
+    if (p == null) return;
+    final problems = s.setlist.problems(s.catalog);
+    if (problems.isNotEmpty) {
+      _snack('"${s.setlist.name}" ha ${problems.length} problemi da sistemare prima (vedi a destra).', error: true);
+      return;
+    }
+    final inLibrary = s.pedalLibraryPath != null;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Caricare "${s.setlist.name}" sul pedale?'),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Sul pedale c\'è "${p.name}" (${p.songs.length} brani): verrà sostituita da "${s.setlist.name}" '
+                '(${s.setlist.songs.length} brani), salvata nella memoria del pedale.'),
+            const SizedBox(height: 12),
+            if (inLibrary)
+              const Row(children: [
+                Icon(Icons.check_circle, color: DC.ok, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text('Quella del pedale è già nella tua libreria.')),
+              ])
+            else
+              const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.warning_amber, color: DC.warn, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text('Quella del pedale non è nella tua libreria: se la vuoi tenere, salvane una copia.')),
+              ]),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annulla')),
+          if (!inLibrary) TextButton(onPressed: () => Navigator.pop(c, 'copy'), child: const Text('Salva una copia e carica')),
+          FilledButton(onPressed: () => Navigator.pop(c, 'load'), child: const Text('Carica sul pedale')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'copy') await s.savePedalCopy();
+    if (await s.loadOntoPedal()) {
+      _snack('Sul pedale ora c\'è "${s.setlist.name}". Le modifiche arrivano dal vivo.');
+    } else {
+      _snack(s.pedalStatus ?? 'Caricamento non riuscito.', error: true);
+    }
+  }
+
+  void _showLog() {
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Log del pedale'),
+        content: SizedBox(
+          width: 640,
+          height: 420,
+          child: s.pedalLog.isEmpty
+              ? const Center(child: Text('Nessuna riga ricevuta.'))
+              : ListView(reverse: true, children: [
+                  for (final l in s.pedalLog.reversed)
+                    SelectableText(l, style: const TextStyle(fontFamily: 'Menlo', fontSize: 11, color: DC.dim)),
+                ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Chiudi'))],
+      ),
+    );
   }
 
   @override
@@ -102,10 +175,13 @@ class _HomePageState extends State<HomePage> {
         SingleActivator(k, meta: mac, control: !mac, shift: shift);
     return CallbackShortcuts(
       bindings: {
-        key(LogicalKeyboardKey.keyS): () => _save(),
-        key(LogicalKeyboardKey.keyS, shift: true): () => _save(as: true),
-        key(LogicalKeyboardKey.keyO): _open,
-        key(LogicalKeyboardKey.keyN): _new,
+        key(LogicalKeyboardKey.keyS): () {
+          s.flushSave();
+          s.flushPedal();
+        },
+        key(LogicalKeyboardKey.keyO): _import,
+        key(LogicalKeyboardKey.keyE): _export,
+        key(LogicalKeyboardKey.keyN): s.newSetlist,
       },
       child: Focus(
         autofocus: true,
@@ -115,9 +191,17 @@ class _HomePageState extends State<HomePage> {
             body: Column(children: [
               _toolbar(context),
               const Divider(height: 1),
+              if (s.connected && !s.linked && !s.busy) _otherSetlistBanner(context),
               Expanded(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  SizedBox(width: 300, child: _SongList(state: s)),
+                  SizedBox(
+                    width: 300,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      _LibraryPanel(state: s, onImport: _import, onExport: _export, onDelete: _delete),
+                      const Divider(height: 1),
+                      Expanded(child: _SongList(state: s)),
+                    ]),
+                  ),
                   const VerticalDivider(width: 1),
                   Expanded(child: PresetEditor(state: s)),
                   const VerticalDivider(width: 1),
@@ -134,53 +218,127 @@ class _HomePageState extends State<HomePage> {
 
   Widget _toolbar(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    // finestra stretta: pulsanti solo icona (il testo resta nel suggerimento)
-    _compact = MediaQuery.sizeOf(context).width < 1500;
     return Container(
       color: const Color(0xFF111316),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.asset('assets/brand/icon.png', width: 30, height: 30)),
+        const SizedBox(width: 10),
         Text('OpenModuler', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text('${s.fileName}${s.dirty ? '  ●' : ''}',
-              overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: s.dirty ? DC.warn : DC.dim)),
-        ),
         const SizedBox(width: 16),
-        _tb(Icons.note_add_outlined, 'Nuova', _new),
-        _tb(Icons.folder_open, 'Apri…', _open),
-        _tb(Icons.save_outlined, 'Salva', () => _save()),
-        _tb(Icons.save_as_outlined, 'Salva come…', () => _save(as: true)),
-        _tb(Icons.auto_awesome_outlined, 'Esempio', _demo),
+        Flexible(
+          child: Text(
+            '${s.setlist.name}  ·  ${s.dirty ? 'salvataggio…' : 'salvata'}',
+            overflow: TextOverflow.ellipsis,
+            style: t.bodyMedium?.copyWith(color: DC.dim),
+          ),
+        ),
         const Spacer(),
-        if (!s.connected)
-          Tooltip(
-            message: 'Il firmware non ha ancora l\'USB MIDI: per ora l\'app parla con un pedale simulato in memoria.',
-            child: FilledButton.tonalIcon(
-              onPressed: s.busy ? null : s.connectSimulated,
-              icon: const Icon(Icons.usb),
-              label: const Text('Connetti pedale simulato'),
-            ),
-          )
-        else ...[
-          _tb(Icons.download, 'Leggi dal pedale', s.busy ? null : _readPedal),
-          _tb(Icons.upload, 'Invia al pedale', s.busy ? null : s.sendToPedal),
-          _tb(Icons.play_arrow, 'Suona questo brano', s.busy ? null : s.playOnPedal),
-          const SizedBox(width: 4),
-          _tb(Icons.usb_off, 'Disconnetti', s.busy ? null : s.disconnect),
-        ],
+        ..._pedalButtons(context),
       ]),
     );
   }
 
-  bool _compact = false;
+  List<Widget> _pedalButtons(BuildContext context) {
+    if (!s.connected) {
+      return [
+        FilledButton.tonalIcon(
+          onPressed: s.busy ? null : () => s.connect(),
+          icon: const Icon(Icons.usb),
+          label: const Text('Connetti il pedale'),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Altre connessioni',
+          enabled: !s.busy,
+          icon: const Icon(Icons.more_vert),
+          itemBuilder: (_) => [
+            for (final p in s.ports())
+              PopupMenuItem(
+                value: p.name,
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(p.isDaisy ? Icons.usb : Icons.cable, color: p.isDaisy ? DC.ok : DC.dim),
+                  title: Text(p.name.split('/').last),
+                  subtitle: Text(p.description, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: '',
+              child: ListTile(dense: true, leading: Icon(Icons.memory), title: Text('Pedale simulato (senza hardware)')),
+            ),
+          ],
+          onSelected: (v) => v.isEmpty ? s.connectSimulated() : s.connect(port: v),
+        ),
+      ];
+    }
+    final live = s.linked;
+    return [
+      Tooltip(
+        message: live
+            ? 'Sul pedale c\'è questa setlist: le modifiche si sentono subito e vengono salvate anche là.'
+            : 'Sul pedale c\'è un\'altra setlist: le modifiche restano qui.',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: live ? DC.ok : DC.warn),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.circle, size: 10, color: live ? DC.ok : DC.warn),
+            const SizedBox(width: 6),
+            Text(
+              live ? (s.syncing ? 'Dal vivo · salvo sul pedale…' : 'Dal vivo') : 'Pedale: altra setlist',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(width: 10),
+      if (!live)
+        FilledButton.icon(
+          onPressed: s.busy ? null : _loadOntoPedal,
+          icon: const Icon(Icons.upload),
+          label: const Text('Carica sul pedale'),
+        ),
+      const SizedBox(width: 4),
+      IconButton(tooltip: 'Disconnetti (${s.pedalName})', onPressed: s.busy ? null : () => s.disconnect(), icon: const Icon(Icons.usb_off)),
+    ];
+  }
 
-  Widget _tb(IconData icon, String label, VoidCallback? onPressed) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: _compact
-            ? IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon, size: 20))
-            : TextButton.icon(onPressed: onPressed, icon: Icon(icon, size: 18), label: Text(label)),
-      );
+  Widget _otherSetlistBanner(BuildContext context) {
+    final p = s.pedalSetlist!;
+    final libName = s.pedalLibraryPath == null
+        ? null
+        : s.entries.where((e) => e.path == s.pedalLibraryPath).map((e) => e.name).firstOrNull;
+    return Container(
+      color: const Color(0xFF2A2210),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(children: [
+        const Icon(Icons.info_outline, color: DC.warn, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Sul pedale c\'è "${p.name}" (${p.songs.length} brani)'
+            '${libName == null ? ', che non è nella libreria' : (libName == p.name ? '' : ', che nella libreria è "$libName"')}. '
+            'Le modifiche a "${s.setlist.name}" restano qui finché non la carichi sul pedale.',
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        const SizedBox(width: 10),
+        if (s.pedalLibraryPath != null)
+          TextButton(onPressed: () => s.openEntry(s.pedalLibraryPath!), child: Text('Apri "$libName"'))
+        else
+          TextButton(onPressed: s.importFromPedal, child: const Text('Importa quella del pedale')),
+        const SizedBox(width: 6),
+        FilledButton.icon(
+          onPressed: _loadOntoPedal,
+          icon: const Icon(Icons.upload, size: 18),
+          label: Text('Carica "${s.setlist.name}"'),
+        ),
+      ]),
+    );
+  }
 
   Widget _preview(BuildContext context) {
     final problems = s.setlist.problems(s.catalog);
@@ -207,12 +365,12 @@ class _HomePageState extends State<HomePage> {
             songCount: s.setlist.songs.length,
             mode: _mode,
             sel: s.slotIndex ?? s.song.slots.length,
-            dirty: false,
+            dirty: s.linked && (s.pedalState?.dirty ?? false),
           ),
         ),
       ),
       const SizedBox(height: 8),
-      Text('Anteprima del display tondo 240×240, come sul pedale.',
+      Text(s.linked ? 'Il display del pedale, dal vivo.' : 'Anteprima del display tondo 240×240, come sul pedale.',
           textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: DC.dim)),
       const SizedBox(height: 20),
       Text('Controllo della setlist', style: t.labelLarge),
@@ -251,19 +409,103 @@ class _HomePageState extends State<HomePage> {
 
   Widget _statusBar(BuildContext context) {
     final msg = s.pedalStatus ??
-        (s.connected ? 'Pedale connesso.' : 'Nessun pedale connesso. Il catalogo effetti viene dal firmware incluso nell\'app.');
+        (s.connected
+            ? 'Pedale connesso (${s.pedalName}).'
+            : 'Nessun pedale connesso: collegalo con il cavo USB, l\'app lo trova da sola.');
     return Container(
       color: const Color(0xFF111316),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(children: [
         if (s.busy) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
         if (s.busy) const SizedBox(width: 10),
         Icon(s.connected ? Icons.usb : Icons.usb_off, size: 16, color: s.connected ? DC.ok : DC.dim),
         const SizedBox(width: 8),
         Expanded(child: Text(msg, style: const TextStyle(fontSize: 12, color: DC.dim), overflow: TextOverflow.ellipsis)),
+        if (s.library != null)
+          Tooltip(
+            message: 'Cartella della libreria: ${s.library!.dir.path}',
+            child: Text(_short(s.library!.dir.path), style: const TextStyle(fontSize: 11, color: DC.dark)),
+          ),
+        TextButton(onPressed: _showLog, child: const Text('Log del pedale', style: TextStyle(fontSize: 12))),
       ]),
     );
   }
+}
+
+/// "/Users/andrea/Documents/OpenModuler/Setlist" → "~/Documents/OpenModuler/Setlist"
+String _short(String path) {
+  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+  if (home != null && path.startsWith(home)) path = '~${path.substring(home.length)}';
+  return path.length > 48 ? '…${path.substring(path.length - 47)}' : path;
+}
+
+/// La libreria: le setlist salvate (una per band, per le prove...). Quella aperta è evidenziata,
+/// quella che c'è sul pedale ha l'icona USB.
+class _LibraryPanel extends StatelessWidget {
+  const _LibraryPanel({required this.state, required this.onImport, required this.onExport, required this.onDelete});
+  final AppState state;
+  final VoidCallback onImport, onExport, onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final entries = state.entries;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 4, 2),
+        child: Row(children: [
+          Expanded(child: Text('LE MIE SETLIST', style: t.labelSmall?.copyWith(color: DC.dim, letterSpacing: 1.2))),
+          IconButton(tooltip: 'Nuova setlist', visualDensity: VisualDensity.compact, onPressed: state.newSetlist, icon: const Icon(Icons.add, size: 20)),
+          IconButton(tooltip: 'Duplica', visualDensity: VisualDensity.compact, onPressed: state.duplicateSetlist, icon: const Icon(Icons.copy, size: 18)),
+          PopupMenuButton<String>(
+            tooltip: 'Altro',
+            icon: const Icon(Icons.more_vert, size: 20),
+            onSelected: (v) => switch (v) {
+              'import' => onImport(),
+              'export' => onExport(),
+              'demo' => state.newFromDemo(),
+              'delete' => onDelete(),
+              _ => null,
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: Icon(Icons.file_open_outlined), title: Text('Importa un file…'))),
+              PopupMenuItem(value: 'export', child: ListTile(dense: true, leading: Icon(Icons.ios_share), title: Text('Esporta in un file…'))),
+              PopupMenuItem(value: 'demo', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome_outlined), title: Text('Nuova dall\'esempio'))),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Elimina questa setlist…'))),
+            ],
+          ),
+        ]),
+      ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 176),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 6), children: [
+          if (entries.isEmpty)
+            const Padding(padding: EdgeInsets.all(16), child: Text('Nessuna setlist salvata.', style: TextStyle(color: DC.dim))),
+          for (final e in entries)
+            _entry(e, selected: e.path == state.filePath, onPedal: e.path == state.pedalLibraryPath),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _entry(LibraryEntry e, {required bool selected, required bool onPedal}) => Material(
+        color: selected ? const Color(0xFF1F2630) : Colors.transparent,
+        child: ListTile(
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -3),
+          onTap: selected || e.error != null ? null : () => state.openEntry(e.path),
+          leading: Icon(selected ? Icons.folder_open : Icons.folder_outlined, size: 18, color: selected ? Colors.white : DC.dim),
+          title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(e.error != null ? 'file illeggibile' : '${e.songs} brani', style: const TextStyle(fontSize: 11, color: DC.dim)),
+          trailing: onPedal
+              ? Tooltip(
+                  message: state.linked && selected ? 'Sul pedale, dal vivo' : 'È quella che c\'è sul pedale',
+                  child: const Icon(Icons.usb, size: 16, color: DC.ok),
+                )
+              : null,
+        ),
+      );
 }
 
 class _SongList extends StatelessWidget {

@@ -1,13 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
+import 'model/library.dart';
 import 'ui/home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final catalog = await loadBundledCatalog();
-  runApp(OpenModulerApp(state: AppState(catalog)));
+  // la libreria delle setlist: Documenti/OpenModuler/Setlist
+  final docs = await getApplicationDocumentsDirectory();
+  final sep = Platform.pathSeparator;
+  final library = SetlistLibrary(Directory('${docs.path}${sep}OpenModuler${sep}Setlist'));
+  final state = AppState(catalog, library: library);
+  await state.init();
+  state.startAutoConnect();
+  runApp(OpenModulerApp(state: state));
 }
 
 class OpenModulerApp extends StatelessWidget {

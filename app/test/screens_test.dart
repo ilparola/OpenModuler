@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoduler/app_state.dart';
 import 'package:openmoduler/main.dart';
 import 'package:openmoduler/model/catalog.dart';
+import 'package:openmoduler/model/library.dart';
+import 'package:openmoduler/model/setlist_file.dart';
+import 'package:openmoduler/protocol/fake_pedal.dart';
 
 Future<void> _loadFonts() async {
   final inter = FontLoader('Inter');
@@ -66,5 +69,43 @@ void main() {
     await _shot(t, const Size(1440, 900), 'app-banco', s, () async {
       await t.tap(find.text('BANCO'));
     });
+  });
+
+  // libreria con tre band e pedale simulato collegato
+  Future<AppState> withPedal(WidgetTester t, {required bool other}) async {
+    late AppState s;
+    await t.runAsync(() async {
+      final dir = Directory.systemTemp.createTempSync('om');
+      final lib = SetlistLibrary(Directory('${dir.path}/Setlist'));
+      s = AppState(catalog, library: lib);
+      await s.init();
+      s.setSetlistName('BAND 1');
+      await s.flushSave();
+      for (final n in ['BAND 2', 'PROVE MARTEDÌ']) {
+        await s.duplicateSetlist();
+        s.setSetlistName(n);
+        await s.flushSave();
+      }
+      await s.openEntry(s.entries.firstWhere((e) => e.name == 'BAND 1').path);
+      final pedal = FakePedal(catalog: catalog, setlist: demoSetlist(catalog)..name = 'BAND 1');
+      await s.connectSimulated(fake: pedal);
+      if (other) await s.openEntry(s.entries.firstWhere((e) => e.name == 'BAND 2').path);
+      s.selectSong(2);
+      s.selectSlot(0);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    return s;
+  }
+
+  testWidgets('libreria, pedale collegato, dal vivo', (t) async {
+    final s = await withPedal(t, other: false);
+    expect(s.linked, isTrue);
+    await _shot(t, const Size(1440, 900), 'app-dal-vivo', s);
+  });
+
+  testWidgets('pedale con un\'altra setlist: avviso, finestra minima', (t) async {
+    final s = await withPedal(t, other: true);
+    expect(s.linked, isFalse);
+    await _shot(t, const Size(1100, 700), 'app-altra-setlist', s);
   });
 }

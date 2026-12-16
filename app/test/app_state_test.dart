@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openmoduler/app_state.dart';
 import 'package:openmoduler/model/catalog.dart';
+import 'package:openmoduler/model/library.dart';
+import 'package:openmoduler/model/setlist_file.dart';
+import 'package:openmoduler/protocol/fake_pedal.dart';
 
 void main() {
   final catalog = Catalog.fromJson(jsonDecode(File('assets/catalog.json').readAsStringSync()) as Map<String, dynamic>);
@@ -33,31 +36,107 @@ void main() {
     expect(s.dirty, isTrue);
   });
 
-  test('salva e riapri il file', () async {
+  const fast = SyncTiming(diskSave: Duration(milliseconds: 5), pedalSave: Duration(milliseconds: 20), liveGap: Duration(milliseconds: 1));
+  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 120));
+
+  test('libreria: crea, rinomina, riapre, duplica, importa, elimina', () async {
     final dir = Directory.systemTemp.createTempSync('om');
-    final path = '${dir.path}/prova.omset';
-    final s = AppState(catalog)..setTitle('Prova salvataggio');
-    await s.saveFile(path);
+    final lib = SetlistLibrary(Directory('${dir.path}/Setlist'));
+    final s = AppState(catalog, library: lib, timing: fast);
+    await s.init(); // libreria vuota: la setlist di esempio
+    expect(s.entries.map((e) => e.name), ['TOUR 2026']);
+    s.setSetlistName('BAND 1');
+    s.setTitle('Prova salvataggio');
+    await settle();
     expect(s.dirty, isFalse);
-    final t = AppState(catalog)..newSetlist();
-    await t.openFile(path);
-    expect(t.song.title, 'Prova salvataggio');
-    expect(t.setlist.songs.length, 20);
+    expect(s.fileName, 'BAND 1.omset'); // il file segue il nome
+    await s.newSetlist();
+    s.setSetlistName('BAND 2');
+    await s.flushSave();
+    expect(s.entries.map((e) => e.name), ['BAND 1', 'BAND 2']);
+    await s.openEntry(s.entries.first.path);
+    expect(s.song.title, 'Prova salvataggio');
+    expect(s.setlist.songs.length, 20);
+    await s.duplicateSetlist();
+    expect(s.entries.length, 3);
+    final out = '${dir.path}/fuori.omset';
+    await s.exportFile(out);
+    await s.importFile(out);
+    expect(s.entries.length, 4);
+    await s.deleteCurrent(); // quella importata
+    await s.openEntry(s.entries.firstWhere((e) => e.name == 'BAND 1 COPIA').path);
+    await s.deleteCurrent();
+    expect(s.entries.map((e) => e.name), ['BAND 1', 'BAND 2']);
+    // all'avvio si riapre l'ultima modificata
+    final again = AppState(catalog, library: lib, timing: fast);
+    await again.init();
+    expect(again.entries.length, 2);
     dir.deleteSync(recursive: true);
   });
 
-  test('pedale simulato: connetti, invia, leggi', () async {
-    final s = AppState(catalog);
-    await s.connectSimulated();
+  test('pedale: altra setlist, carica con sovrascrittura, poi dal vivo', () async {
+    final dir = Directory.systemTemp.createTempSync('om');
+    final lib = SetlistLibrary(Directory('${dir.path}/Setlist'));
+    final s = AppState(catalog, library: lib, timing: fast);
+    await s.init();
+    final pedal = FakePedal(catalog: catalog, setlist: demoSetlist(catalog), latency: const Duration(milliseconds: 1));
+    await s.connectSimulated(fake: pedal);
     expect(s.connected, isTrue);
     expect(s.catalogSource, contains('pedale'));
-    s.setTitle('Inviato');
-    await s.sendToPedal();
-    expect(s.pedalStatus, contains('inviata'));
-    s.newSetlist();
-    await s.readFromPedal();
-    expect(s.song.title, 'Inviato');
+    expect(s.linked, isTrue); // stessa setlist di esempio
+    expect(s.pedalLibraryPath, s.filePath);
+
+    // un'altra setlist: non è sul pedale, le modifiche restano qui
+    await s.newSetlist();
+    s.setSetlistName('BAND 2');
+    expect(s.linked, isFalse);
+    s.setTitle('Solo qui');
+    await settle();
+    expect(pedal.setlist.songs.length, 20);
+    // carica: sovrascrive
+    expect(await s.loadOntoPedal(), isTrue);
+    expect(pedal.setlist.name, 'BAND 2');
+    expect(pedal.setlist.songs.single.title, 'Solo qui');
+    expect(s.linked, isTrue);
+
+    // dal vivo: un parametro si sente subito (copia di lavoro), poi viene salvato sul pedale
+    s.selectSlot(0);
+    s.setSlotFx('TRM');
+    s.setParam('rate', 9.5);
+    await Future<void>.delayed(const Duration(milliseconds: 8));
+    expect(pedal.currentWork.slots[0]!.params['rate'], 9.5);
+    await settle();
+    expect(pedal.setlist.songs[0].slots[0]!.fx, 'TRM');
+    expect(pedal.setlist.songs[0].slots[0]!.params['rate'], 9.5);
+    expect(pedal.dirty, isFalse);
+
+    // brani aggiunti: la setlist viene ricaricata tutta; scegliere un brano qui lo fa suonare al pedale
+    s.addSong();
+    await settle();
+    expect(pedal.setlist.songs.length, 2);
+    s.selectSong(0);
+    await settle();
+    expect(pedal.current, 0);
+    // footswitch sul pedale: l'app segue
+    pedal.pressNext();
+    await settle();
+    expect(s.songIndex, 1);
+    // encoder sul pedale: la modifica arriva qui
+    s.selectSlot(0);
+    s.setSlotFx('DLY');
+    await settle();
+    pedal.turnKnob(0, 'time', 640);
+    await settle();
+    expect(s.song.slots[0]!.params['time'], 640);
+
+    // un'altra setlist della libreria: il pedale non la segue più
+    await s.openEntry(s.entries.firstWhere((e) => e.name == 'TOUR 2026').path);
+    expect(s.linked, isFalse);
+    s.setTitle('Non va al pedale');
+    await settle();
+    expect(pedal.setlist.name, 'BAND 2');
     await s.disconnect();
     expect(s.connected, isFalse);
+    dir.deleteSync(recursive: true);
   });
 }

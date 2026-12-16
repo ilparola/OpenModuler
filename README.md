@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="220" alt="OpenModuler logo">
+</p>
+
 <h1 align="center">OpenModuler</h1>
 
 <p align="center">
@@ -25,6 +29,7 @@ OpenModuler puts your modulation, delay and reverb in one box and organises them
 - **Mono in, stereo out**, processed at 48 kHz
 - **Relay true bypass** on both outputs, which also passes the signal when the pedal is off
 - **Made for the stage:** next and previous song on a footswitch, large titles, and turning the encoder on the live screen does nothing, so you can't knock a setting by accident
+- **A desktop app for your setlists:** keep one setlist per band, load it onto the pedal over USB, and edit sounds live while you play
 - **Easy to extend:** an effect is one C++ file, and the pedal's menus and the app find it on their own
 
 <p align="center">
@@ -52,11 +57,11 @@ OpenModuler is a **working prototype in active development**, not a finished pro
 |---|---|
 | Effects, effect chain, display and controls | ✅ implemented |
 | Simulator | ✅ implemented |
-| Desktop app: setlist editor, files, display preview | ✅ implemented |
+| Desktop app: setlist library, editor, display preview | ✅ implemented |
 | Circuit rev A | 🧪 schematic complete, passes the electrical rules check |
 | Enclosure | 🧪 modelled, some dimensions still to be confirmed on real parts |
-| Saving presets and setlists on the pedal | ⏳ planned: changes are lost at power-off |
-| Connecting the app to the pedal over USB MIDI | ⏳ planned: the app works with a simulated pedal for now |
+| Saving the setlist on the pedal (QSPI flash) | ✅ implemented |
+| Connecting the app to the pedal over USB: load a setlist, live editing | ✅ implemented, tested on macOS (Linux and Windows still to try) |
 
 ## Try it without any hardware
 
@@ -78,7 +83,7 @@ flutter run -d macos   # or: -d linux, -d windows
 ```
 
 <p align="center">
-  <img src="app/docs/finestra.png" width="760" alt="Desktop app: setlist on the left, effect chain in the middle, display preview on the right">
+  <img src="app/docs/finestra.png" width="760" alt="Desktop app: setlist library and songs on the left, effect chain in the middle, display preview on the right">
 </p>
 
 ## Build the pedal

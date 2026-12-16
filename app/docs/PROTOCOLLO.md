@@ -1,14 +1,14 @@
-# Protocollo app ↔ pedale (USB MIDI SysEx) — versione 1
+# Protocollo app ↔ pedale (SysEx sulla seriale USB) — versione 1
 
-> **Stato:** proposta. Il firmware non lo implementa ancora. L'app lo parla già con un
-> **pedale simulato** (`lib/protocol/fake_pedal.dart`), che è anche l'implementazione di
-> riferimento: chi scrive la parte firmware può seguirla riga per riga.
-> I test (`test/protocol_test.dart`) controllano ogni messaggio descritto qui.
+> **Stato:** implementato. Firmware: `firmware/src/link/link.cpp` (test: `firmware/test/test_link.cpp`).
+> App: `lib/protocol/` (test: `test/protocol_test.dart`, e col pedale vero `OM_PEDALE=1 flutter test test/hardware`).
+> Il **pedale simulato** (`lib/protocol/fake_pedal.dart`) si comporta come il firmware e serve per provare l'app senza hardware.
 
 ## 1. Trasporto
-- Il pedale si presenta come **dispositivo USB MIDI class-compliant** (nessun driver su macOS, Linux e Windows), porta "OpenModuler".
-- Tutti i messaggi sono **SysEx**. Le note, i CC e i Program Change restano liberi per il controllo dal vivo.
-- **Richiesta → risposta.** L'app invia una richiesta e aspetta la risposta con lo stesso numero di sequenza prima di inviarne un'altra. Timeout dell'app: 2 s.
+- I messaggi viaggiano sulla **seriale USB (CDC) del Daisy**: la stessa porta del log e di `make flash`, nessun driver su macOS, Linux e Windows (`/dev/cu.usbmodem…`, `/dev/ttyACM0`, `COMn`). La velocità impostata non conta. L'app riconosce il Daisy da VID/PID USB `0483:5740`.
+- I messaggi hanno la forma dei **SysEx** MIDI (`F0` … `F7`): così un domani possono passare anche su USB MIDI senza cambiare nulla. Sulla stessa seriale il pedale scrive anche le righe del log (testo, mai `F0`/`F7`): l'app le mostra in "Log del pedale".
+- Il comando di testo `OM:DFU` (aggiornamento del firmware) vale solo **fuori** da un SysEx: un titolo "OM:DFU" non riavvia il pedale.
+- **Richiesta → risposta.** L'app invia una richiesta e aspetta la risposta con lo stesso numero di sequenza. Timeout dell'app: 2 s.
 - Il pedale risponde **sempre** a una richiesta valida (con dati oppure con ACK). Un SysEx non valido (intestazione, checksum, versione) viene **ignorato**: l'app andrà in timeout.
 - Lunghezza massima di un SysEx: **512 byte** (buffer del pedale). Dati grezzi per messaggio: al massimo **384 byte**. Tutti i messaggi definiti qui ci stanno (verificato dai test con 8 slot pieni e i moduli attuali).
 
@@ -59,8 +59,10 @@ Richieste app → pedale: `0x01`…`0x3F`. Risposta con dati: **comando | 0x40**
 | `12` | WRITE_COMMIT | — | ACK (dopo la scrittura in flash) |
 | `13` | WRITE_ABORT | — | ACK |
 | `14` | PUT_SONG | BRANO (sostituisce un brano esistente e lo salva) | ACK |
-| `15` | SET_PARAM | `u8` brano, `u8` slot, `u8` parametro, `f32` valore | ACK |
+| `15` | SET_PARAM | `u8` brano (deve essere quello attuale), `u8` slot, `u8` parametro, `f32` valore | ACK |
 | `16` | SELECT_SONG | `u8` brano | ACK |
+| `17` | LIVE_SONG | BRANO (copia di lavoro del brano, non salvata; seleziona il brano se serve) | ACK |
+| `18` | GET_LIVE | — | `58` BRANO (copia di lavoro del brano attuale) |
 | `60` | STATO | *(spontaneo, `seq` = 0, dal pedale)* | — |
 
 ### INFO (`41`)
@@ -103,7 +105,7 @@ u8  numero di brani
 u8  brano attuale sul pedale (in WRITE_BEGIN: 0, ignorato)
 ```
 
-### BRANO (`44`, WRITE_SONG, PUT_SONG)
+### BRANO (`44`, `58`, WRITE_SONG, PUT_SONG, LIVE_SONG)
 ```
 u8  indice del brano
 str titolo            (≤ 32 byte)
@@ -118,12 +120,15 @@ per ogni slot:
 I valori viaggiano per posizione, non per chiave: l'app li riordina con il catalogo letto dal pedale. Il pedale porta comunque ogni valore nei limiti `min`…`max` (come fa già `SetParams`).
 
 ### STATO (`60`, spontaneo)
-Il pedale lo invia quando cambia brano, bypass o scena (FS1/FS2), così l'app può seguire il palco.
+Il pedale lo invia quando cambia qualcosa (brano, bypass, scena, modifiche), al massimo ogni 30 ms e solo dopo il primo HELLO; subito dopo HELLO ne manda uno. Così l'app segue il palco.
 ```
 u8 brano attuale
-u8 flag    (bit 0 = bypass, bit 1 = modifiche non salvate)
-u8 scena   (0 = A … 3 = D)
+u8 flag      (bit 0 = bypass, bit 1 = modifiche non salvate)
+u8 scena     (0 = A … 3 = D)
+u8 modifiche contatore 0…255 delle modifiche fatte SUL PEDALE (encoder, ON/OFF, LISTA, SALVA):
+             se cambia, l'app rilegge la copia di lavoro con GET_LIVE
 ```
+Se nel frattempo lo stato torna uguale all'ultimo inviato, non arriva nulla.
 
 ### ACK (`7E`) — esiti
 | Codice | Significato |
@@ -155,10 +160,22 @@ app → WRITE_COMMIT              il pedale controlla che ci siano tutti, scrive
 ```
 Se un passo fallisce, l'app invia `WRITE_ABORT`. Se la connessione cade a metà, il pedale scarta la scrittura (anche un nuovo WRITE_BEGIN la scarta). La setlist in flash cambia **solo** al COMMIT.
 
-**Ritocco dal vivo:** `PUT_SONG` + `SELECT_SONG` per suonare il brano in modifica, poi `SET_PARAM` a ogni movimento di un controllo. SET_PARAM non salva: come la MANOPOLA sul pedale, il valore vale fino al cambio brano (poi il pedale mostra "NON SALVATO").
+Dopo il COMMIT il pedale resta sul brano attuale, se esiste ancora (altrimenti va al primo).
+
+**Dal vivo** (l'app ha aperto la stessa setlist che c'è sul pedale)
+```
+scelgo un brano nell'app        → SELECT_SONG
+modifico il brano attuale       → LIVE_SONG (si sente subito, il pedale mostra "NON SALVATO";
+                                  trascinando uno slider al massimo ogni 30 ms)
+dopo 1,2 s senza modifiche      → PUT_SONG (salvato in flash; il pedale toglie "NON SALVATO")
+aggiungo/tolgo/sposto brani     → dopo 1,2 s la scrittura atomica di tutta la setlist
+footswitch sul pedale           ← STATO (brano cambiato: l'app lo seleziona)
+encoder sul pedale              ← STATO (modifiche +1) → GET_LIVE: l'app mostra il nuovo valore
+```
+`LIVE_SONG` e `SET_PARAM` non salvano: come la MANOPOLA sul pedale, valgono fino al cambio brano. Fa eccezione il titolo e il BPM di LIVE_SONG, che restano in RAM fino al prossimo salvataggio.
 
 ## 6. Regole per il firmware
-- Rispondere a una richiesta entro 100 ms (la scrittura in flash del COMMIT può richiedere di più: resta sotto 1,5 s, altrimenti va alzato il timeout dell'app).
+- Rispondere a una richiesta entro 100 ms. Le scritture in flash (COMMIT, PUT_SONG, SALVA sul pedale) durano circa 0,55 s (64 KB, copia A/B + CRC32 in QSPI): restano sotto il timeout di 2 s. Durante la scrittura il loop principale è fermo (display e footswitch), l'audio no.
 - Mai bloccare l'audio: i SysEx si leggono e si elaborano nel loop principale, fuori dall'interrupt audio. I nuovi parametri passano alla catena come fa già la UI.
 - Rifiutare (ACK 3/4) i brani con moduli assenti o oltre il budget CPU, con lo stesso controllo della LISTA.
 - Un preset in flash può contenere un modulo che un firmware più nuovo ha tolto: al caricamento lo slot diventa vuoto (come `demo_setlist.h`).
@@ -166,4 +183,4 @@ Se un passo fallisce, l'app invia `WRITE_ABORT`. Se la connessione cade a metà,
 ## 7. Evoluzione
 - Un comando nuovo non rompe nulla: il firmware vecchio risponde ACK 7 e l'app lo dice.
 - Se cambia il contenuto di un messaggio esistente si alza `ver`. L'app controlla la versione in HELLO.
-- Previsti più avanti: preset separati dai brani (un brano punta a un preset, `docs/DESIGN.md` §5), scene, più setlist (`GET_SETLIST` con indice), impostazioni del pedale, aggiornamento del firmware.
+- Previsti più avanti: preset separati dai brani (un brano punta a un preset, `docs/DESIGN.md` §5), scene, più setlist sul pedale (`GET_SETLIST` con indice), impostazioni del pedale, aggiornamento del firmware dall'app.

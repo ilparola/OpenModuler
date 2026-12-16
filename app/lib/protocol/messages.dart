@@ -20,6 +20,8 @@ abstract final class Cmd {
   static const putSong = 0x14;
   static const setParam = 0x15;
   static const selectSong = 0x16;
+  static const liveSong = 0x17;
+  static const getLive = 0x18;
 
   static const reply = 0x40; // risposta con dati = richiesta | 0x40
   static const state = 0x60; // spontaneo: stato del pedale cambiato
@@ -282,19 +284,24 @@ Uint8List encodeSetParam(int song, int slot, int param, double value) => (ByteWr
 
 // ---------------------------------------------------------------- STATO (spontaneo)
 class PedalState {
-  const PedalState({required this.song, required this.bypass, required this.dirty, required this.scene});
+  const PedalState({required this.song, required this.bypass, required this.dirty, required this.scene, this.edits = 0});
   final int song, scene;
   final bool bypass, dirty;
+
+  /// Contatore (0..255) delle modifiche fatte con l'encoder sul pedale: se cambia, l'app rilegge (GET_LIVE).
+  final int edits;
 
   Uint8List encode() => (ByteWriter()
         ..u8(song)
         ..u8((bypass ? 1 : 0) | (dirty ? 2 : 0))
-        ..u8(scene))
+        ..u8(scene)
+        ..u8(edits))
       .bytes();
 
   factory PedalState.decode(Uint8List d) {
     final r = ByteReader(d);
     final song = r.u8(), f = r.u8(), scene = r.u8();
-    return PedalState(song: song, bypass: f & 1 != 0, dirty: f & 2 != 0, scene: scene);
+    final edits = r.done ? 0 : r.u8();
+    return PedalState(song: song, bypass: f & 1 != 0, dirty: f & 2 != 0, scene: scene, edits: edits);
   }
 }

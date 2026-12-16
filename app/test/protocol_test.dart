@@ -124,10 +124,18 @@ void main() {
       final song = Song(title: 'Solo', bpm: 99, slots: List<Slot?>.filled(8, null))..slots[2] = Slot.fresh(c.byId('TRM')!);
       await client.putSong(4, song, c);
       expect(pedal.setlist.songs[4].title, 'Solo');
-      await client.setParam(4, 2, 0, 7.33); // RATE: passo 0.1
-      expect(pedal.setlist.songs[4].slots[2]!.params['rate'], 7.3);
+      // SET_PARAM solo sul brano attuale e nella copia di lavoro (non salvata), come il firmware
+      await expectLater(client.setParam(4, 2, 0, 7.33), throwsA(isA<PedalError>()));
       await client.selectSong(4);
       expect(pedal.current, 4);
+      await client.setParam(4, 2, 0, 7.33); // RATE: passo 0.1
+      expect(pedal.currentWork.slots[2]!.params['rate'], 7.3);
+      expect(pedal.dirty, isTrue);
+      expect(pedal.setlist.songs[4].slots[2]!.params['rate'], 5);
+      // LIVE_SONG + GET_LIVE
+      await client.liveSong(4, song.copy()..bpm = 140, c);
+      final (i, live) = await client.readLive(c);
+      expect((i, live.bpm), (4, 140));
       await expectLater(client.selectSong(50), throwsA(isA<PedalError>()));
     });
 
