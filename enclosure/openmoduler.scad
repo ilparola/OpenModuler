@@ -20,7 +20,7 @@
 // =====================================================================
 
 /* [Parte da generare] */
-parte = "assemblato"; // [assemblato, esploso, scocca, scritte, fondo, cornice_display, sezione]
+parte = "assemblato"; // [assemblato, esploso, montaggio, scocca, scritte, fondo, cornice_display, sezione]
 mostra_componenti = true;   // componenti fantasma nelle viste di controllo
 scritte_modo = "intarsio";  // [intarsio, incise, nessuna] intarsio = scritte a filo in un secondo colore (parte "scritte")
 scritte_prof = 0.6;         // spessore delle scritte (3 strati da 0,2 mm)
@@ -470,7 +470,59 @@ module assemblato(distacco = 0) {
     if (mostra_componenti) translate([0, 0, -distacco/2]) fantasmi();
 }
 
+// ---------------------------------------------------------------------
+// SCHEMA DI MONTAGGIO: esploso con inserti e viti colorati
+//   ottone = inserti a caldo, blu = viti del fondo, verde = viti della PCB,
+//   rosso = viti della cornice del display
+// ---------------------------------------------------------------------
+module vite_svasata(l, col) {   // testa in basso (z=0), gambo verso +Z
+    color(col) {
+        cylinder(d1 = testa_svasata_d, d2 = vite_d, h = (testa_svasata_d - vite_d)/2, $fn = 24);
+        cylinder(d = vite_d, h = l, $fn = 16);
+    }
+}
+module inserto() { color("#c8a040") difference() {
+    cylinder(d = inserto_d + 0.4, h = 5.7, $fn = 24);
+    translate([0, 0, -1]) cylinder(d = vite_d, h = 8, $fn = 16);
+} }
+module montaggio() {
+    d_fondo = 70;     // distacco del fondo
+    d_pcb   = 35;     // distacco della PCB
+    color("#d8d8d8", 0.35) scocca();
+    if (scritte_modo == "intarsio") color("#202020") scritte();
+    // inserti: sotto le torrette e i pilastri, pronti da infilare con il saldatore
+    for (v = viti_fondo) translate([v[0], v[1], -12]) inserto();
+    // fondo e viti svasate da sotto
+    translate([0, 0, -d_fondo]) {
+        color("#a0a0a0") fondo();
+        for (v = viti_fondo) translate([v[0], v[1], -fondo_s - 14]) vite_svasata(8, "royalblue");
+        // piedini
+        for (p = concat([for (t = torrette) [t[0] + (t[0] < int_l/2 ? 8 : -8), t[1] + (t[1] < int_p/2 ? 8 : -8)]],
+                        [[pilastri[1][0], pilastri[1][1] + 10]]))
+            color("#303030") translate([p[0], p[1], -fondo_s - 6]) cylinder(d = 10, h = 2.5);
+    }
+    // PCB a metà strada, con le sue 3 viti dall'alto
+    translate([0, 0, -d_pcb]) {
+        color("green", 0.9) translate([pcb_x0, pcb_y0, pcb_z0]) difference() {
+            cube([pcb_l, pcb_p, pcb_s]);
+            for (f = pcb_fori) translate([pcb_l - f[0], f[1], -1]) cylinder(d = 3.2, h = 4);
+        }
+        let(c = pcb2box([daisy_cx, daisy_cy])) color("dimgray", 0.8)
+            translate([c[0] - daisy_l/2, c[1] - daisy_p/2, daisy_z0 + 12]) cube([daisy_l, daisy_p, daisy_s]);
+        for (f = pcb_fori) let(p = pcb2box(f)) translate([p[0], p[1], pcb_top + 4]) mirror([0, 0, 1]) mirror([0, 0, 1])
+            color("limegreen") { translate([0, 0, 8]) cylinder(d = 5.5, h = 2, $fn = 24); cylinder(d = vite_d, h = 8, $fn = 16); }
+    }
+    // cornice del display staccata sotto la sua sede, con le 3 viti da sotto
+    translate([0, 0, -14]) {
+        color("gold") translate([disp_x, disp_y, int_h - (disp_mod_s - (pannello - disp_cornice_s) - 0.3) - disp_anello_s]) cornice_display();
+        color("royalblue", 0.9) translate([disp_x, disp_y, alt_scocca - disp_cornice_s - disp_mod_s + 7]) linear_extrude(disp_mod_s) sagoma_modulo_display();
+        r = disp_mod_d/2 + disp_vite_d/2 + 2.2;
+        for (a = angoli_viti_display()) translate([disp_x + r*cos(a), disp_y + r*sin(a), int_h - 22]) vite_svasata(8, "red");
+    }
+}
+
 if (parte == "assemblato") assemblato();
+else if (parte == "montaggio") montaggio();
 else if (parte == "esploso") assemblato(40);
 else if (parte == "sezione") difference() {
     assemblato();

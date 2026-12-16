@@ -18,3 +18,6 @@ img scocca_interno  scocca          40,0,20  "-D mostra_componenti=false"
 img fondo           fondo           50,0,20
 img cornice_display cornice_display 40,0,20
 img dall_alto       assemblato      0,0,0
+img montaggio_1     montaggio       115,0,330
+img montaggio_2     montaggio       110,0,210
+python3 schema_montaggio.py

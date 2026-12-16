@@ -111,6 +111,13 @@ Senza inserti: metti `inserti_a_caldo = false` e usa viti M3 × 10 autofilettant
 
 ## Montaggio
 
+Schema con le posizioni di inserti e viti: [schema-montaggio.svg](schema-montaggio.svg) (si rigenera con `python3 enclosure/schema_montaggio.py`). Vista esplosa a colori: ottone = inserti, blu = viti del fondo, verde = viti PCB, rosso = viti del display.
+
+| | |
+|---|---|
+| ![montaggio da sotto](anteprime/montaggio_1.png) | ![montaggio, interno](anteprime/montaggio_2.png) |
+
+
 1. Inserti a caldo nelle 7 torrette/pilastri, con il saldatore a 220–240 °C.
 2. Display: appoggia il modulo nella sede sotto il pannello (vetro verso la finestra, linguetta dei pin verso sinistra), poi metti la cornice e stringi le 3 viti M3 da 8 mm senza forzare.
 3. Footswitch, encoder, LED, jack e presa DC sul pannello e sulle pareti, con i loro dadi.
