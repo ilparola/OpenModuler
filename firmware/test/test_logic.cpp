@@ -155,9 +155,20 @@ static void TestUi()
         ui.Tick(t);
     };
 
-    // LIVE: la rotazione non fa nulla
+    // LIVE: la rotazione regola il volume generale (1 dB a scatto, con limiti), resta in LIVE
     ui.EncRotate(+1, t);
-    CHECK(ui.GetMode() == Mode::Live);
+    CHECK(ui.GetMode() == Mode::Live && ui.MasterDb() == 1);
+    for(int i = 0; i < 100; i++)
+        ui.EncRotate(+1, t);
+    CHECK(ui.MasterDb() == T::kMasterMaxDb);
+    CHECK(std::fabs(ui.MasterGain() - std::pow(10.f, T::kMasterMaxDb / 20.f)) < 1e-3f);
+    for(int i = 0; i < 200; i++)
+        ui.EncRotate(-1, t);
+    CHECK(ui.MasterDb() == T::kMasterMinDb);
+    for(int i = 0; i < -T::kMasterMinDb; i++)
+        ui.EncRotate(+1, t);
+    CHECK(ui.MasterDb() == 0 && ui.MasterGain() == 1.f);
+    // il click durante la schermata del volume apre subito il BANCO
     // click → BANCO sul primo slot pieno; il giro passa da ESCI e torna allo slot 1
     click();
     CHECK(ui.GetMode() == Mode::Banco && ui.Selected() == 0);

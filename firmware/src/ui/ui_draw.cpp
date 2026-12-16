@@ -395,9 +395,40 @@ void Ui::DrawSalva(Gfx& g) const
     });
 }
 
+// volume generale: arco come la MANOPOLA, 0 dB evidenziato
+void Ui::DrawVolume(Gfx& g) const
+{
+    const float span = float(T::kMasterMaxDb - T::kMasterMinDb);
+    const auto  ang  = [&](int db) {
+        return L::knobA0 + float(db - T::kMasterMinDb) / span * (L::knobA1 - L::knobA0);
+    };
+    const float aEnd = ang(master_db_);
+    g.Arc(120, 120, L::knobR, L::knobW, L::knobA0, L::knobA1, C::panel);
+    g.Arc(120, 120, L::knobR, L::knobW, L::knobA0, aEnd > L::knobA0 + 0.5f ? aEnd : L::knobA0 + 0.5f,
+          master_db_ > 0 ? C::warn : C::ok);
+    float zx, zy, kx, ky;
+    Gfx::Polar(L::knobR + L::knobW, ang(0), zx, zy);  // tacca dello 0 dB
+    g.Circle(zx, zy, 3, C::dim);
+    Gfx::Polar(L::knobR, aEnd, kx, ky);
+    g.Circle(kx, ky, 9, C::fg);
+    g.Text("VOLUME", 120, 84, F::kFont_l, C::fg);
+    char t[16];
+    if(master_db_ == 0)
+        snprintf(t, sizeof(t), "0");
+    else
+        snprintf(t, sizeof(t), "%+d", master_db_);
+    g.Text(t, 120, 132, F::kFont_xxl, C::fg);
+    g.Text("dB", 120, 166, F::kFont_m, C::dim);
+}
+
 void Ui::DrawOverlay(Gfx& g) const
 {
     g.Clear(C::bg);
+    if(overlay_ == Overlay::Volume)
+    {
+        DrawVolume(g);
+        return;
+    }
     if(overlay_ == Overlay::Song)
     {
         if(overlay_dir_ > 0)

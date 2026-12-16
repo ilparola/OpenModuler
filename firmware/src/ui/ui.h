@@ -56,6 +56,9 @@ class Ui
     int         Selected() const { return sel_; }
     int         Item() const { return item_; }
     int         Cpu() const { return Cpu(work_); }
+    // volume generale dell'uscita effetti, in dB (encoder in LIVE). Non fa parte dei preset.
+    int   MasterDb() const { return master_db_; }
+    float MasterGain() const;  // lineare
 
   private:
     // voci di EFFETTO: 0 = ON/OFF, 1..np = parametri, np+1 = CAMBIA EFFETTO, np+2 = ESCI
@@ -86,6 +89,7 @@ class Ui
     void DrawLista(gfx::Gfx& g) const;
     void DrawSalva(gfx::Gfx& g) const;
     void DrawOverlay(gfx::Gfx& g) const;
+    void DrawVolume(gfx::Gfx& g) const;
     bool ListDisabled(FxId f) const;
 
     Song*  saved_ = nullptr;
@@ -103,12 +107,13 @@ class Ui
     bool manual_bypass_ = false;
     int  scene_ = 0;
     uint32_t last_detent_ = 0;
+    int      master_db_   = 0;
     bool     click_pending_ = false;
     uint32_t click_t0_      = 0;
     uint32_t beat0_ = 0;
     bool     beat_  = false;
 
-    enum class Overlay : uint8_t { None, Song, End, Start };
+    enum class Overlay : uint8_t { None, Song, End, Start, Volume };
     Overlay  overlay_ = Overlay::None;
     int      overlay_dir_ = 0;
     uint32_t overlay_until_ = 0;

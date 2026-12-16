@@ -5,13 +5,13 @@ Daisy Seed3 · libDaisy + DaisySP (in `lib/`) · compilatore Arm GNU 14.3 (non i
 ## Comandi
 ```bash
 cd firmware
-make                 # compila per il BANCO (solo Daisy, senza PCB)
-make OM_BENCH=0      # compila per la PCB
+make                 # compila per la PCB
+make OM_BENCH=1      # compila per il BANCO (solo Daisy sulla breadboard, senza PCB)
 make test            # test della logica sul Mac (footswitch, bypass, encoder, UI)
 make test-fx         # prova i moduli effetto sul Mac (stabilita', comportamento, costo)
 make screens         # disegna tutte le schermate sul Mac in build/screens/*.png
 make program-boot    # UNA VOLTA: installa il bootloader Daisy
-make flash           # carica il firmware via USB (RESET, poi BOOT)
+make flash           # carica il firmware via USB, senza toccare i tasti
 ```
 Dopo aver cambiato `OM_BENCH`, esegui prima `make clean`.
 
@@ -29,11 +29,16 @@ Per questo si usa il **bootloader Daisy** (ufficiale Electro-Smith):
 2. `make program-boot`
 
 ### Caricare il firmware (ogni volta)
-1. Premi **RESET**, poi premi **BOOT** mentre il LED pulsa: il bootloader resta in attesa senza limite di tempo.
-2. `make flash`: aspetta il Daisy, carica il firmware una volta sola e scrive `Download done.` se è andato tutto bene.
-3. Il firmware parte da solo. Se non parte, premi RESET.
+Con il pedale collegato via USB e acceso: `make flash`.
+Il comando scrive `OM:DFU` sulla seriale USB; il firmware mette il relè a riposo (bypass), spegne lo schermo
+e riparte nel bootloader Daisy, che aspetta senza limite di tempo. `make flash` carica il firmware una volta sola
+e scrive `Download done.` se è andato tutto bene.
 
-Se la scrittura si interrompe a metà, il firmware nel Daisy è incompleto e non parte, ma il bootloader è intatto: rifai i punti 1 e 2.
+Se il firmware nel Daisy non risponde (è vecchio, senza il comando, oppure incompleto): lancia `make flash`
+e poi stacca e riattacca l'alimentazione. A ogni accensione il bootloader ascolta per 2,5 s e `make flash` lo aspetta.
+In alternativa, con il Daisy a portata di mano: premi **RESET**, poi **BOOT** mentre il LED pulsa.
+
+Se la scrittura si interrompe a metà, il firmware nel Daisy è incompleto e non parte, ma il bootloader è intatto: rifai da capo.
 Con `make program-dfu` il messaggio finale `Error during download get_status` è normale.
 
 ### Leggere il log
@@ -72,7 +77,7 @@ Collegamenti con fili sulla breadboard. I numeri sono i **pin fisici** del Daisy
 Fili corti, sotto i 15 cm: la SPI va a 25 MHz. Alimentazione: basta l'USB.
 
 **Cosa provare (tappe 3 e 4: interfaccia ed effetti):**
-- **LIVE**: titolo del brano, puntino che batte il tempo, icone degli effetti attorno. La manopola non fa niente (sicurezza sul palco).
+- **LIVE**: titolo del brano, puntino che batte il tempo, icone degli effetti attorno. Girando la manopola si regola il **volume generale** dell'uscita effetti (da −30 a +12 dB, 1 dB a scatto, schermata VOLUME per 1,5 s). Il volume non fa parte dei preset e per ora riparte da 0 dB a ogni accensione.
 - **FS2** tap → brano successivo (schermata grande col numero per 1,5 s), tenuto → precedente; FS2 + FS1 → scena. **FS1** → anello rosso BYPASS. Dopo l'ultimo brano: FINE SETLIST.
 - **Click in LIVE** → **BANCO**: girando si scorrono gli 8 slot e ESCI.
   - Click su uno slot con effetto → **EFFETTO**: ON/OFF, i parametri, CAMBIA EFFETTO, ESCI.

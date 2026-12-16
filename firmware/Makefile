@@ -1,8 +1,8 @@
 # OpenModuler firmware (Daisy Seed3)
-#   make                    compila (modalita' BANCO: solo Daisy, senza PCB)
-#   make OM_BENCH=0         compila per la PCB
+#   make                    compila per la PCB
+#   make OM_BENCH=1         modalita' BANCO: solo Daisy sulla breadboard, senza PCB
 #   make program-boot       UNA VOLTA: installa il bootloader Daisy (Daisy in DFU: tieni BOOT, premi RESET)
-#   make flash              carica il firmware via USB (premi RESET, poi BOOT mentre il LED pulsa)
+#   make flash              carica il firmware via USB senza toccare i tasti
 #   make test               test della logica sul Mac (footswitch, bypass, encoder, UI)
 #   make test-fx            prova i moduli effetto sul Mac (stabilita', comportamento, costo)
 #   make screens            disegna tutte le schermate sul Mac in build/screens/*.png
@@ -20,7 +20,7 @@ LIBDAISY_DIR = lib/libDaisy
 DAISYSP_DIR  = lib/DaisySP
 GCC_PATH    ?= $(abspath ../tools/arm-gcc/bin)
 
-OM_BENCH ?= 1
+OM_BENCH ?= 0
 C_DEFS   += -DOM_BENCH=$(OM_BENCH)
 C_INCLUDES += -Isrc
 CPP_STANDARD = -std=gnu++17
@@ -53,9 +53,13 @@ screens:
 	clang++ -std=c++17 -O2 -Wall -Wextra -Isrc test/render_screens.cpp $(HOST_GFX) -lz -o build/test/render_screens
 	./build/test/render_screens
 
-# Aspetta il bootloader Daisy (fino a 3 minuti) e carica il firmware UNA volta.
+# Aggiorna il firmware senza tasti: il firmware riceve OM:DFU sulla seriale e riparte nel
+# bootloader Daisy, che aspetta senza limite di tempo. Poi carica il firmware UNA volta.
+# Firmware vecchio (senza il comando) o che non parte: stacca e riattacca l'alimentazione,
+# il bootloader ascolta per 2,5 s a ogni accensione e `make flash` lo aspetta.
 flash: all
-	@echo "In attesa del Daisy: premi RESET, poi premi BOOT mentre il LED pulsa..."
+	@python3 tools/dfu_request.py
+	@echo "In attesa del bootloader Daisy (fino a 3 minuti)..."
 	@for i in $$(seq 1 1800); do dfu-util -l 2>/dev/null | grep -q 0x90040000 && break; sleep 0.1; done
 	@sleep 0.5
 	@$(MAKE) --no-print-directory program-dfu 2>&1 | tr '\r' '\n' | grep -E "Download done|Erase done|No DFU|not writeable"; true

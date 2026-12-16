@@ -119,6 +119,8 @@ void Ui::GoSong(int dir, uint32_t now)
          was_dirty ? " (modifiche non salvate scartate)" : "");
 }
 
+float Ui::MasterGain() const { return powf(10.f, float(master_db_) / 20.f); }
+
 // -------------------------------------------------- encoder
 void Ui::EncRotate(int d, uint32_t now)
 {
@@ -126,7 +128,18 @@ void Ui::EncRotate(int d, uint32_t now)
     last_detent_      = now;
     switch(mode_)
     {
-        case Mode::Live: return;  // in LIVE la rotazione non fa nulla (sicurezza sul palco)
+        case Mode::Live:  // volume generale
+        {
+            const int db = Clamp(master_db_ + d, T::kMasterMinDb, T::kMasterMaxDb);
+            overlay_       = Overlay::Volume;
+            overlay_until_ = now + T::kVolumeOverlayMs;
+            if(db != master_db_)
+            {
+                master_db_ = db;
+                Emit("Volume %+d dB", db);
+            }
+            break;
+        }
         case Mode::Banco: sel_ = (sel_ + d + 2 * (kSlots + 1)) % (kSlots + 1); break;
         case Mode::Effetto: item_ = Clamp(item_ + d, 0, EffCount() - 1); break;
         case Mode::Lista: item_ = Clamp(item_ + d, 0, ListCount() - 1); break;
@@ -153,9 +166,10 @@ void Ui::EncRotate(int d, uint32_t now)
 
 void Ui::EncClick(uint32_t now)
 {
-    if(mode_ == Mode::Live && overlay_ == Overlay::None)
+    if(mode_ == Mode::Live && (overlay_ == Overlay::None || overlay_ == Overlay::Volume))
     {
         click_pending_ = false;
+        overlay_       = Overlay::None;  // il click chiude anche il volume
         Click(now);  // in LIVE non c'è niente da cui uscire: nessuna attesa
         return;
     }

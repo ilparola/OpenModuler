@@ -3,16 +3,17 @@
 // Cosa fa:
 //   - display GC9A01: tutte le schermate del simulatore (LIVE, BANCO, EFFETTO, MANOPOLA, LISTA, SALVA,
 //     cambio brano, toast), con la setlist di prova di simulator/setlist.js
-//   - encoder: rotazione e click come nel simulatore
+//   - encoder: rotazione e click come nel simulatore; in LIVE la rotazione regola il volume generale
 //   - FS1 = bypass, FS2 = NEXT / tenuto PREV, FS2 + FS1 = scena
 //   - audio IN1 → catena di 8 slot (moduli in src/fx/modules) → OUT1 (L) e OUT2 (R), stereo;
 //     bypass automatico se nel brano non c'è niente acceso
 //   - relè su D6 con commutazione senza click, LED D28 acceso quando gli effetti sono attivi
 //   - LED del Daisy lampeggia (firmware vivo), log su USB seriale con CPU ed eventi
+//   - `make flash` aggiorna il firmware senza toccare i tasti (comando OM:DFU sulla seriale)
 //
-// OM_BENCH=1 (default): solo il Daisy sulla breadboard, senza PCB. Il relè non c'è,
+// OM_BENCH=1: solo il Daisy sulla breadboard, senza PCB. Il relè non c'è,
 // quindi il bypass viene simulato facendo uscire il segnale pulito dal Daisy.
-// OM_BENCH=0: firmware per la PCB, il segnale pulito passa dal relè.
+// OM_BENCH=0 (default): firmware per la PCB, il segnale pulito passa dal relè.
 #include "daisy_seed.h"
 #include "daisysp.h"
 #include "util/CpuLoadMeter.h"
@@ -27,7 +28,7 @@
 #include "ui/ui.h"
 
 #ifndef OM_BENCH
-#define OM_BENCH 1
+#define OM_BENCH 0
 #endif
 
 using namespace daisy;
@@ -49,6 +50,9 @@ om::ui::Ui   ui;
 
 // condivise tra loop principale e callback audio
 volatile bool  want_effects = false;
+volatile float master_gain  = 1.f;  // volume generale (encoder in LIVE)
+// comando "OM:DFU" ricevuto sulla seriale USB: riavvio nel bootloader per l'aggiornamento
+volatile bool dfu_request = false;
 // passi dell'encoder contati nell'interrupt audio (1 kHz esatto anche mentre si disegna lo schermo)
 volatile int32_t enc_steps = 0;
 
@@ -80,6 +84,9 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
         enc_steps = enc_steps + inc;
     bypass.Request(want_effects);
 
+    static float master = 1.f;  // segue master_gain senza scalini (~20 ms)
+    const float  target = master_gain;
+
     float guitar[om::fx::kMaxBlock], wl[om::fx::kMaxBlock], wr[om::fx::kMaxBlock];
     for(size_t i = 0; i < size; i++)
     {
@@ -93,7 +100,8 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     chain.Process(guitar, wl, wr, size);
     for(size_t i = 0; i < size; i++)
     {
-        const float g = bypass.Process();
+        master += 0.001f * (target - master);
+        const float g = bypass.Process() * master;
 #if OM_BENCH
         // senza relè: in bypass esce il segnale pulito dal Daisy
         const bool fx = bypass.RelayOn();
@@ -111,6 +119,23 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
 void InitInput(GPIO& p, Pin pin) { p.Init(pin, GPIO::Mode::INPUT, GPIO::Pull::PULLUP); }
 
 void Log(const char* msg) { hw.PrintLine("%s", msg); }
+
+// dati in arrivo dalla seriale USB (interrupt USB): cerca "OM:DFU" anche spezzato in più pacchetti
+void UsbReceive(uint8_t* buf, uint32_t* len)
+{
+    static const char kCmd[] = "OM:DFU";
+    static size_t     match  = 0;
+    for(uint32_t i = 0; i < *len; i++)
+    {
+        const char c = char(buf[i]);
+        match        = c == kCmd[match] ? match + 1 : (c == kCmd[0] ? 1 : 0);
+        if(match == sizeof(kCmd) - 1)
+        {
+            dfu_request = true;
+            match       = 0;
+        }
+    }
+}
 
 // porta lo stato della UI all'audio: bypass e contenuto degli 8 slot.
 // Gira ogni millisecondo: se un cambio di effetto non è ancora stato consegnato, riprova.
@@ -171,6 +196,8 @@ int main(void)
     display.Backlight(true);
 
     hw.StartLog(false);  // non aspetta il PC: il pedale deve partire anche senza USB
+    // `make flash` scrive OM:DFU sulla seriale: il firmware si riavvia da solo nel bootloader
+    hw.usb_handle.SetReceiveCallback(UsbReceive, UsbHandle::FS_INTERNAL);
 
     // contatore di cicli per misurare il costo degli effetti
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
@@ -231,6 +258,19 @@ int main(void)
 
         ui.Tick(now);
         ApplyToAudio();
+        master_gain = ui.MasterGain();
+        if(dfu_request)
+        {
+            // aggiornamento firmware: relè a riposo (bypass, il suono passa), schermo spento,
+            // poi il bootloader Daisy resta in attesa del nuovo firmware senza limite di tempo
+            hw.PrintLine("Aggiornamento firmware: riavvio nel bootloader");
+            want_effects = false;
+            System::Delay(40);  // dissolvenza e relè
+            relay_pin.Write(false);
+            display.Backlight(false);
+            System::Delay(20);
+            System::ResetToBootloader(System::BootloaderMode::DAISY_INFINITE_TIMEOUT);
+        }
         if(ui.Version() != drawn && !display.Busy())
         {
             drawn             = ui.Version();

@@ -10,6 +10,9 @@ namespace T
 {
 constexpr uint32_t kSongOverlayMs = 1500, kToastMs = 1400;
 constexpr uint32_t kDoubleClickMs = 250;  // due click entro questo tempo = ESCI dalla schermata
+// volume generale (encoder in LIVE): da kMasterMinDb a kMasterMaxDb, 1 dB a scatto
+constexpr int      kMasterMinDb = -30, kMasterMaxDb = 12;
+constexpr uint32_t kVolumeOverlayMs = 1500;
 constexpr int      kCpuBase = 10, kCpuMax = 100;  // % di CPU: base = UI, USB, I/O
 }  // namespace T
 

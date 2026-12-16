@@ -109,6 +109,12 @@ int main()
     ui.OnFootswitch(FsEvent::Scene, t);
     Shot(ui, "07_toast_scena");
     ui.Tick(t += 2000);
+    for(int i = 0; i < 4; i++)
+        ui.EncRotate(+1, t += 100);
+    Shot(ui, "08_volume");
+    for(int i = 0; i < 4; i++)
+        ui.EncRotate(-1, t += 100);
+    ui.Tick(t += 2000);
 
     // torna al brano 1 e naviga nel BANCO
     for(int i = 0; i < 16; i++)
