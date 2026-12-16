@@ -42,11 +42,25 @@ struct Slot
     bool  on = false;
     float p[kMaxParams] = {};  // valori nell'ordine di FxInfo::params
 };
+// limiti della setlist (docs/DESIGN.md §5 e app/docs/PROTOCOLLO.md)
+constexpr int kMaxSongs = 99;  // il display mostra 2 cifre
+constexpr int kTitleMax = 32;  // caratteri del titolo di un brano
+constexpr int kNameMax  = 24;  // caratteri del nome della setlist
+constexpr int kMinBpm = 20, kMaxBpm = 300;
+
 struct Song
 {
-    const char* title;
-    uint16_t    bpm;
-    Slot        slots[kSlots];
+    char     title[kTitleMax + 1];
+    uint16_t bpm;
+    Slot     slots[kSlots];
+};
+
+// la setlist intera: arriva dall'app (USB) e sta in flash (store/setlist_store.h)
+struct Setlist
+{
+    char name[kNameMax + 1];
+    int  count;
+    Song songs[kMaxSongs];
 };
 
 // slot nuovo con i valori di default (newSlot in ui.js)

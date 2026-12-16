@@ -33,7 +33,7 @@ class Ui
 
     static constexpr int kExit = kSlots;  // voce ESCI nel BANCO
 
-    // songs: preset salvati (modificati da SALVA). Restano di chi chiama.
+    // songs: preset salvati (modificati da SALVA), fino a kMaxSongs. Restano di chi chiama.
     void Init(Song* songs, int count, uint32_t now, EmitFn emit = nullptr);
 
     void EncRotate(int d, uint32_t now);
@@ -59,6 +59,22 @@ class Ui
     // volume generale dell'uscita effetti, in dB (encoder in LIVE). Non fa parte dei preset.
     int   MasterDb() const { return master_db_; }
     float MasterGain() const;  // lineare
+
+    // ---- comandi dall'app (USB, link/link.h). Non contano come modifiche fatte sul pedale.
+    // la setlist è cambiata tutta (nuovi brani): riparte dal brano `song` (limitato ai brani presenti)
+    void Reload(int count, int song, uint32_t now);
+    // passa al brano i (come FS2, con la schermata del numero)
+    void SelectSong(int i, uint32_t now);
+    // copia di lavoro del brano attuale sostituita dall'app (si sente subito, "NON SALVATO")
+    void SetWork(const Slot* slots, uint32_t now);
+    // un parametro della copia di lavoro (valore già nei limiti)
+    void SetParam(int slot, int param, float v);
+    // il preset del brano attuale è stato salvato dall'app: la copia di lavoro lo segue
+    void SavedFromApp();
+
+    // contatori per main.cpp: SALVA sul pedale (→ flash) e modifiche fatte con l'encoder (→ app)
+    uint32_t SaveCount() const { return save_count_; }
+    uint32_t EditCount() const { return edit_count_; }
 
   private:
     // voci di EFFETTO: 0 = ON/OFF, 1..np = parametri, np+1 = CAMBIA EFFETTO, np+2 = ESCI
@@ -123,6 +139,8 @@ class Ui
     uint32_t toast_until_ = 0;
 
     uint32_t version_ = 1;
+    uint32_t save_count_ = 0;
+    uint32_t edit_count_ = 0;
 };
 
 // Testo del valore di un parametro (fmt in ui.js): "625", "0.60", "SINE"

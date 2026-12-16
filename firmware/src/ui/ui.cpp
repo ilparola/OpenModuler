@@ -119,6 +119,57 @@ void Ui::GoSong(int dir, uint32_t now)
          was_dirty ? " (modifiche non salvate scartate)" : "");
 }
 
+// -------------------------------------------------- comandi dall'app
+void Ui::Reload(int count, int song, uint32_t now)
+{
+    count_         = count;
+    mode_          = Mode::Live;
+    overlay_       = Overlay::None;
+    click_pending_ = false;
+    LoadSong(Clamp(song, 0, count_ - 1), now);
+}
+
+void Ui::SelectSong(int i, uint32_t now)
+{
+    if(i < 0 || i >= count_)
+        return;
+    const int dir  = i >= song_ ? +1 : -1;
+    mode_          = Mode::Live;
+    click_pending_ = false;
+    LoadSong(i, now);
+    overlay_       = Overlay::Song;
+    overlay_dir_   = dir;
+    overlay_until_ = now + T::kSongOverlayMs;
+    Emit("App -> %d. %s", i + 1, saved_[i].title);
+}
+
+void Ui::SetWork(const Slot* slots, uint32_t)
+{
+    // se sul pedale si stava modificando uno slot che ora ha un altro effetto, si torna in LIVE
+    const bool same = sel_ < kSlots && slots[sel_].fx == work_[sel_].fx;
+    if(!((mode_ == Mode::Effetto || mode_ == Mode::Knob || mode_ == Mode::Banco) && (same || mode_ == Mode::Banco)))
+        mode_ = Mode::Live;
+    memcpy(work_, slots, sizeof(work_));
+    dirty_ = true;
+    Changed();
+}
+
+void Ui::SetParam(int slot, int param, float v)
+{
+    if(slot < 0 || slot >= kSlots || work_[slot].fx == kNoFx || param < 0 || param >= Info(work_[slot].fx).np)
+        return;
+    work_[slot].p[param] = v;
+    dirty_               = true;
+    Changed();
+}
+
+void Ui::SavedFromApp()
+{
+    memcpy(work_, saved_[song_].slots, sizeof(work_));
+    dirty_ = false;
+    Changed();
+}
+
 float Ui::MasterGain() const { return powf(10.f, float(master_db_) / 20.f); }
 
 // -------------------------------------------------- encoder
@@ -158,6 +209,7 @@ void Ui::EncRotate(int d, uint32_t now)
                 v = Clamp(roundf(nv / q.step) * q.step, q.min, q.max);
             }
             dirty_ = true;
+            edit_count_++;
             break;
         }
     }
@@ -263,6 +315,7 @@ void Ui::Click(uint32_t now)
                 const bool before = Bypassed();
                 s.on              = !s.on;
                 dirty_            = true;
+                edit_count_++;
                 Emit("%s %s", Info(s.fx).name, s.on ? "ON" : "OFF");
                 if(before != Bypassed())
                     Emit(Bypassed() ? "Rele' -> BYPASS (nessun effetto attivo)" : "Rele' -> EFFETTI");
@@ -297,6 +350,7 @@ void Ui::Click(uint32_t now)
                 {
                     cur    = Slot();
                     dirty_ = true;
+                    edit_count_++;
                     Emit("Slot %d svuotato", sel_ + 1);
                 }
                 mode_ = Mode::Banco;
@@ -324,6 +378,7 @@ void Ui::Click(uint32_t now)
                 Emit("Slot %d: %s", sel_ + 1, Info(f).name);
             cur    = ns;
             dirty_ = true;
+            edit_count_++;
             mode_  = Mode::Effetto;
             item_  = 0;
             break;
@@ -333,6 +388,8 @@ void Ui::Click(uint32_t now)
             {
                 memcpy(saved_[song_].slots, work_, sizeof(work_));
                 dirty_ = false;
+                save_count_++;
+                edit_count_++;
                 mode_  = Mode::Live;
                 Toast("SALVATO", now, C::ok);
                 Emit("Preset \"%s\" salvato", saved_[song_].title);

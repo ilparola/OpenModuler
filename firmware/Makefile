@@ -9,7 +9,8 @@
 TARGET = openmoduler
 
 CPP_SOURCES = src/main.cpp src/display/gc9a01.cpp src/gfx/gfx.cpp src/gfx/fonts.cpp src/ui/ui.cpp src/ui/ui_draw.cpp \
-              src/fx/registry.cpp src/fx/dsp.cpp src/fx/chain.cpp $(wildcard src/fx/modules/*.cpp)
+              src/fx/registry.cpp src/fx/dsp.cpp src/fx/chain.cpp $(wildcard src/fx/modules/*.cpp) \
+              src/link/link.cpp src/store/setlist_store.cpp
 
 # Il programma gira dalla RAM (480 KB) caricato dal bootloader Daisy, che lo tiene nella flash QSPI.
 # La flash interna (128 KB) ospita solo il bootloader: `make program-boot`, una volta sola.
@@ -22,7 +23,7 @@ GCC_PATH    ?= $(abspath ../tools/arm-gcc/bin)
 
 OM_BENCH ?= 0
 C_DEFS   += -DOM_BENCH=$(OM_BENCH)
-C_INCLUDES += -Isrc
+C_INCLUDES += -Isrc -I$(LIBDAISY_DIR)/Middlewares/Patched/ST/STM32_USB_Device_Library/Class/CDC/Inc
 CPP_STANDARD = -std=gnu++17
 
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
@@ -40,6 +41,8 @@ test:
 	@mkdir -p build/test
 	clang++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_logic.cpp src/ui/ui.cpp $(HOST_FX) -o build/test/test_logic
 	./build/test/test_logic
+	clang++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_link.cpp src/link/link.cpp src/store/setlist_store.cpp src/ui/ui.cpp $(HOST_FX) -o build/test/test_link
+	./build/test/test_link
 
 # prova i moduli effetto sul Mac
 test-fx:

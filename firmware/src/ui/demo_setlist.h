@@ -29,7 +29,9 @@ inline Slot S(const char* id, bool on = true, std::initializer_list<ParamSet> ps
 
 inline Song MakeSong(const char* title, uint16_t bpm, std::initializer_list<Slot> slots)
 {
-    Song sg{title, bpm, {}};
+    Song sg{};
+    strncpy(sg.title, title, kTitleMax);
+    sg.bpm = bpm;
     int  i = 0;
     for(const Slot& s : slots)
         if(i < kSlots)
@@ -63,5 +65,14 @@ inline void LoadDemoSetlist(Song* out)
     out[n++] = MakeSong("Elettrico", 138, {S("PHA"), S("OCT", false), S("DLY", false)});
     out[n++] = MakeSong("Ninna nanna", 60, {S("TRM", true, {{"rate", 2}}), S("REV", true, {{"decay", 9}, {"mix", 40}})});
     out[n++] = MakeSong("Chiusura", 120, {S("DLY", true, {{"time", 500}, {"fb", 70}, {"mix", 40}}), S("REV")});
+}
+
+// setlist di prova completa: è quella del pedale finché l'app non ne carica un'altra
+inline void LoadDemoSetlist(Setlist& sl)
+{
+    memset(&sl, 0, sizeof(sl));  // niente copia temporanea da 25 KB: lo stack è piccolo
+    strncpy(sl.name, "TOUR 2026", kNameMax);
+    sl.count = kDemoCount;
+    LoadDemoSetlist(sl.songs);
 }
 }  // namespace om::ui

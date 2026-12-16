@@ -84,10 +84,16 @@ Fili corti, sotto i 15 cm: la SPI va a 25 MHz. Alimentazione: basta l'USB.
   - Click su un parametro → **MANOPOLA**: girando cambia il valore (girando veloce accelera), click = OK.
   - Click su uno slot vuoto (o CAMBIA EFFETTO) → **LISTA** degli effetti con la CPU stimata; quelli che non ci stanno sono grigi.
   - **Doppio click** (due click entro 250 ms) = la voce ESCI / ANNULLA della schermata: da MANOPOLA a EFFETTO, da EFFETTO al BANCO, dal BANCO a LIVE (o a SALVA se ci sono modifiche), da LISTA e SALVA = ANNULLA. Per distinguerlo, fuori da LIVE il click singolo parte dopo 250 ms.
-  - ESCI con modifiche → **SALVA** / NON SALVARE / ANNULLA. Le modifiche salvate restano finché il Daisy è acceso (la flash arriva nella tappa 5).
+  - ESCI con modifiche → **SALVA** / NON SALVARE / ANNULLA. SALVA scrive la setlist nella flash QSPI: resta anche da spento.
 - **Suono**: tutti e 7 gli effetti, in stereo (OUT1 = sinistra, OUT2 = destra), con i parametri dello slot. Cambiando un valore nella MANOPOLA si sente subito; accensione, spegnimento e cambio brano non fanno click.
 - **Breadboard:** il Daisy tende a sollevarsi dai fori. Se il display si spegne o l'encoder non risponde, prima di tutto premilo giù (meglio: innestalo su una strip femmina).
 - Nel log, ogni 5 s: CPU e tempo di disegno dell'ultima schermata e del caso peggiore, poi il costo vero di ogni slot (`FX: 1.CHO 0.9% 2.DLY 1.1% 3.REV 5.2%`).
+
+## Setlist in flash e app
+- La setlist (fino a 99 brani) sta nella flash QSPI, in due copie A/B da 64 KB (offset `0x600000` e `0x610000`) con numero progressivo e CRC32: si scrive sempre la copia più vecchia, quindi se manca la corrente a metà resta quella di prima. Alla prima accensione, con la flash vuota, il pedale usa la setlist di prova.
+- Ogni salvataggio (SALVA sul pedale, o dall'app) dura circa 0,55 s: display e footswitch si fermano per quel tempo, l'audio no.
+- L'[app di configurazione](../app/README.md) parla col pedale sulla stessa seriale USB del log, con messaggi SysEx ([protocollo](../app/docs/PROTOCOLLO.md)). Legge catalogo e setlist, carica una setlist sovrascrivendo quella che c'è, e dal vivo cambia brano e parametri. Nel log compaiono righe come `App -> 2. Ferro e vento`.
+- Prova veloce da terminale: `cd ../app && dart run tool/pedal_probe.dart`.
 
 ## Struttura
 | File | Contenuto |
@@ -106,9 +112,11 @@ Fili corti, sotto i 15 cm: la SPI va a 25 MHz. Alimentazione: basta l'USB.
 | `src/ui/model.h` | effetti, parametri, colori e layout: copia di `simulator/ui.js` |
 | `src/ui/ui.*` | macchina a stati della UI (`ui.cpp`) e disegno delle schermate (`ui_draw.cpp`), porting 1:1 di `simulator/ui.js` |
 | `src/ui/demo_setlist.h` | setlist di prova, copia di `simulator/setlist.js` |
+| `src/store/setlist_store.*` | formato della setlist in flash (copie A/B, CRC32), controllo dei valori letti |
+| `src/link/link.*` | protocollo con l'app (SysEx sulla seriale USB): risposte, scrittura atomica, dal vivo, STATO |
 | `src/main.cpp` | programma principale |
 | `ld/openmoduler_sram.lds` | linker per il bootloader, con il framebuffer nella RAM D2 |
-| `test/` | test della logica e disegno delle schermate sul Mac |
+| `test/` | test della logica, del protocollo e del formato in flash (`test_link.cpp`), disegno delle schermate sul Mac |
 
 ## Da sapere
 - **Livello d'ingresso sulla PCB:** il buffer d'ingresso dimezza circa il segnale e ne inverte la fase. `kInputPathGain` in `board.h` (−0,49) lo compensa. Va misurato sulla scheda vera: stesso volume con effetti a zero e in bypass.
@@ -117,4 +125,5 @@ Fili corti, sotto i 15 cm: la SPI va a 25 MHz. Alimentazione: basta l'USB.
 ## Prossime tappe
 1. ~~Porting del resto di `simulator/ui.js`~~ (tappa 3, fatto).
 2. ~~Effetti a moduli~~ (tappa 4, fatto: da ascoltare con i jack o sulla PCB e regolare i costi CPU misurati).
-3. Preset, banchi e setlist salvati in QSPI.
+3. ~~Setlist salvata in QSPI e collegamento con l'app~~ (tappa 5, fatto).
+4. Preset separati dai brani, scene, più setlist sul pedale.

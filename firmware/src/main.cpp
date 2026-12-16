@@ -1,4 +1,4 @@
-// OpenModuler — firmware, tappa 4: effetti a moduli.
+// OpenModuler — firmware, tappa 5: setlist in flash e collegamento con l'app.
 //
 // Cosa fa:
 //   - display GC9A01: tutte le schermate del simulatore (LIVE, BANCO, EFFETTO, MANOPOLA, LISTA, SALVA,
@@ -10,6 +10,8 @@
 //   - relè su D6 con commutazione senza click, LED D28 acceso quando gli effetti sono attivi
 //   - LED del Daisy lampeggia (firmware vivo), log su USB seriale con CPU ed eventi
 //   - `make flash` aggiorna il firmware senza toccare i tasti (comando OM:DFU sulla seriale)
+//   - app di configurazione sulla stessa seriale USB (src/link, app/docs/PROTOCOLLO.md):
+//     setlist letta e scritta dall'app, modifiche dal vivo; setlist salvata in flash QSPI (src/store)
 //
 // OM_BENCH=1: solo il Daisy sulla breadboard, senza PCB. Il relè non c'è,
 // quindi il bypass viene simulato facendo uscire il segnale pulito dal Daisy.
@@ -24,8 +26,13 @@
 #include "fx/chain.h"
 #include "footswitch.h"
 #include "gfx/gfx.h"
+#include "link/link.h"
+#include "store/setlist_store.h"
 #include "ui/demo_setlist.h"
 #include "ui/ui.h"
+#include "usbd_cdc.h"
+
+extern "C" USBD_HandleTypeDef hUsbDeviceFS;  // seriale USB di libDaisy (per sapere se sta inviando)
 
 #ifndef OM_BENCH
 #define OM_BENCH 0
@@ -45,8 +52,24 @@ Encoder             enc;  // solo per il pulsante; la rotazione la decodifica Qu
 GPIO                fs1_pin, fs2_pin, relay_pin, led_pin, enc_a, enc_b;
 om::QuadDecoder     enc_quad;
 
-om::ui::Song songs[om::ui::kDemoCount];  // preset "salvati" (in RAM finché non c'è la flash)
+// setlist in uso (caricata dalla flash all'avvio) e area per quella che arriva dall'app
+// Memoria grezza, non oggetti: i costruttori globali girano PRIMA che hw.Init() accenda la SDRAM.
+// Si riempiono dopo (LoadSetlist, WRITE_BEGIN).
+alignas(om::ui::Setlist) uint8_t DSY_SDRAM_BSS setlist_mem[sizeof(om::ui::Setlist)];
+alignas(om::ui::Setlist) uint8_t DSY_SDRAM_BSS staging_mem[sizeof(om::ui::Setlist)];
+om::ui::Setlist& setlist = *reinterpret_cast<om::ui::Setlist*>(setlist_mem);
+om::ui::Setlist& staging = *reinterpret_cast<om::ui::Setlist*>(staging_mem);
+om::store::Image DSY_SDRAM_BSS flash_img;  // immagine da scrivere in flash
+uint32_t         flash_area = 0;            // area dell'ultima copia buona (0 = nessuna)
+uint32_t         flash_seq  = 0;
 om::ui::Ui   ui;
+om::link::Link app_link;
+constexpr const char* kFirmware = "0.5";
+
+// byte ricevuti dalla seriale USB (interrupt) → loop principale
+constexpr uint32_t kRxSize = 4096;
+uint8_t            rx_buf[kRxSize];
+volatile uint32_t  rx_head = 0, rx_tail = 0;
 
 // condivise tra loop principale e callback audio
 volatile bool  want_effects = false;
@@ -120,13 +143,30 @@ void InitInput(GPIO& p, Pin pin) { p.Init(pin, GPIO::Mode::INPUT, GPIO::Pull::PU
 
 void Log(const char* msg) { hw.PrintLine("%s", msg); }
 
-// dati in arrivo dalla seriale USB (interrupt USB): cerca "OM:DFU" anche spezzato in più pacchetti
+// dati in arrivo dalla seriale USB (interrupt USB): i byte vanno in coda per il protocollo dell'app
+// (link.h); fuori dai SysEx si cerca "OM:DFU" anche spezzato in più pacchetti
 void UsbReceive(uint8_t* buf, uint32_t* len)
 {
     static const char kCmd[] = "OM:DFU";
     static size_t     match  = 0;
+    static bool       in_sx  = false;
     for(uint32_t i = 0; i < *len; i++)
     {
+        const uint32_t next = (rx_head + 1) % kRxSize;
+        if(next != rx_tail)  // coda piena: il messaggio si rovina e l'app riprova
+        {
+            rx_buf[rx_head] = buf[i];
+            rx_head         = next;
+        }
+        if(buf[i] == 0xF0)
+            in_sx = true;
+        else if(buf[i] == 0xF7)
+            in_sx = false;
+        if(in_sx)  // dentro un messaggio dell'app (un titolo "OM:DFU" non riavvia il pedale)
+        {
+            match = 0;
+            continue;
+        }
         const char c = char(buf[i]);
         match        = c == kCmd[match] ? match + 1 : (c == kCmd[0] ? 1 : 0);
         if(match == sizeof(kCmd) - 1)
@@ -135,6 +175,82 @@ void UsbReceive(uint8_t* buf, uint32_t* len)
             match       = 0;
         }
     }
+}
+
+// invia un messaggio all'app sulla seriale USB. Aspetta che l'invio precedente sia finito e che
+// questo sia partito e finito (il buffer resta di link). Senza PC in ascolto rinuncia dopo 50 ms.
+bool UsbSend(const uint8_t* data, size_t n)
+{
+    auto busy = [] {
+        auto* cdc = static_cast<USBD_CDC_HandleTypeDef*>(hUsbDeviceFS.pClassData);
+        return cdc && cdc->TxState != 0;
+    };
+    // mentre aspetta, il display continua a ricevere il fotogramma (altrimenti resta mezzo vecchio e mezzo nuovo)
+    const uint32_t t0 = System::GetNow();
+    while(busy())
+    {
+        display.Update();
+        if(System::GetNow() - t0 > 50)
+            return false;
+    }
+    while(hw.usb_handle.TransmitInternal(const_cast<uint8_t*>(data), n) != UsbHandle::Result::OK)
+    {
+        display.Update();
+        if(System::GetNow() - t0 > 50)
+            return false;
+    }
+    while(busy())
+    {
+        display.Update();
+        if(System::GetNow() - t0 > 100)
+            return false;
+    }
+    return true;
+}
+
+// ---- setlist in flash QSPI: due copie (A/B), si scrive sempre quella più vecchia
+const om::store::Image* FlashImage(uint32_t area)
+{
+    auto* p = static_cast<uint8_t*>(hw.qspi.GetData(area));
+    dsy_dma_invalidate_cache_for_buffer(p, sizeof(om::store::Image));
+    return reinterpret_cast<const om::store::Image*>(p);
+}
+
+void LoadSetlist()
+{
+    const om::store::Image* a = FlashImage(om::store::kAreaA);
+    const om::store::Image* b = FlashImage(om::store::kAreaB);
+    const om::store::Image* n = om::store::Newest(a, b);
+    if(n && om::store::Unpack(*n, setlist))
+    {
+        flash_area = n == a ? om::store::kAreaA : om::store::kAreaB;
+        flash_seq  = n->seq;
+    }
+    else
+        om::ui::LoadDemoSetlist(setlist);  // prima accensione: la setlist di prova
+}
+
+bool SaveSetlist()
+{
+    // il loop resta fermo ~0,5 s: prima si finisce di mandare il fotogramma al display,
+    // altrimenti lo schermo resta diviso a metà (sopra il nuovo, sotto il vecchio)
+    while(display.Busy())
+        display.Update();
+    const uint32_t area = flash_area == om::store::kAreaA ? om::store::kAreaB : om::store::kAreaA;
+    om::store::Pack(setlist, flash_seq + 1, flash_img);
+    const uint32_t t0 = System::GetNow();
+    bool ok = hw.qspi.Erase(area, area + sizeof(om::store::Image)) == QSPIHandle::Result::OK
+              && hw.qspi.Write(area, sizeof(om::store::Image), reinterpret_cast<uint8_t*>(&flash_img))
+                     == QSPIHandle::Result::OK;
+    ok = ok && memcmp(FlashImage(area), &flash_img, sizeof(om::store::Image)) == 0;  // verifica
+    if(ok)
+    {
+        flash_area = area;
+        flash_seq++;
+    }
+    hw.PrintLine("Setlist \"%s\" (%d brani) salvata in flash: %s, %lu ms", setlist.name, setlist.count,
+                 ok ? "OK" : "ERRORE", (unsigned long)(System::GetNow() - t0));
+    return ok;
 }
 
 // porta lo stato della UI all'audio: bypass e contenuto degli 8 slot.
@@ -206,8 +322,10 @@ int main(void)
     chain.Init(sr, fx_mem);
     chain.SetCycleCounter(Cycles);
 
-    om::ui::LoadDemoSetlist(songs);
-    ui.Init(songs, om::ui::kDemoCount, System::GetNow(), Log);
+    LoadSetlist();
+    ui.Init(setlist.songs, setlist.count, System::GetNow(), Log);
+    app_link.Init(&setlist, &staging, &ui, UsbSend, SaveSetlist, kFirmware);
+    uint32_t saves_seen = ui.SaveCount();
     ApplyToAudio();
 
     bypass.Init(sr, om::board::kRelaySettleMs, om::board::kFadeMs);
@@ -222,14 +340,22 @@ int main(void)
     int32_t  enc_seen   = 0;
 
     System::Delay(1500);  // tempo al Mac di aprire la seriale
-    hw.PrintLine("OpenModuler fw tappa 4 · %s · %s",
+    hw.PrintLine("OpenModuler fw %s · %s · %s", kFirmware,
                  hw.CheckBoardVersion() == DaisySeed::BoardVersion::DAISY_SEED_3 ? "Seed3 OK"
                                                                                 : "ATTENZIONE: non e' un Seed3",
                  OM_BENCH ? "modalita' BANCO (senza PCB)" : "modalita' PCB");
+    hw.PrintLine("Setlist \"%s\": %d brani (%s)", setlist.name, setlist.count,
+                 flash_area ? "dalla flash" : "di prova, la flash e' vuota");
 
     while(1)
     {
         display.Update();  // a ogni giro: avanza l'invio del frame senza bloccare
+        // protocollo con l'app: i byte arrivati dalla USB
+        for(uint32_t t = rx_tail; t != rx_head; t = (t + 1) % kRxSize)
+        {
+            app_link.Feed(rx_buf[t], System::GetNow());
+            rx_tail = (t + 1) % kRxSize;
+        }
         const uint32_t now = System::GetNow();
         if(now == last_ms)
             continue;
@@ -257,6 +383,12 @@ int main(void)
             ui.EncClick(now);
 
         ui.Tick(now);
+        app_link.Poll(now);
+        if(ui.SaveCount() != saves_seen)  // SALVA sul pedale: il preset va in flash
+        {
+            saves_seen = ui.SaveCount();
+            SaveSetlist();
+        }
         ApplyToAudio();
         master_gain = ui.MasterGain();
         if(dfu_request)
