@@ -62,7 +62,29 @@ void main() {
   // per l'app (barra in alto) e per i README
   File('assets/brand/icon.png').writeAsBytesSync(img.encodePng(img.copyResize(square, width: 128, interpolation: img.Interpolation.average)));
   File('docs/icona.png').writeAsBytesSync(img.encodePng(img.copyResize(mac, width: 256, interpolation: img.Interpolation.average)));
-  final full = img.copyResize(src, width: 512, interpolation: img.Interpolation.average);
-  File('../docs/logo.png').writeAsBytesSync(img.encodePng(full));
+  // per il README: il simbolo e, sotto, la scritta "Open Moduler" (nell'originale sono lontani),
+  // su fondo nero con gli angoli arrotondati
+  img.Image part(int x, int y, int w, int h) =>
+      img.copyCrop(src, x: (x * s).round(), y: (y * s).round(), width: (w * s).round(), height: (h * s).round());
+  final sym = img.copyResize(part(340, 368, 344, 290), width: 344, interpolation: img.Interpolation.average);
+  final word = img.copyResize(part(280, 880, 464, 70), width: 464, interpolation: img.Interpolation.average);
+  const pad = 48, gap = 36;
+  final logo = img.Image(width: word.width + 2 * pad, height: pad + sym.height + gap + word.height + pad, numChannels: 3);
+  img.fill(logo, color: img.ColorRgb8(0, 0, 0));
+  img.compositeImage(logo, sym, dstX: (logo.width - sym.width) ~/ 2, dstY: pad);
+  img.compositeImage(logo, word, dstX: pad, dstY: pad + sym.height + gap);
+  final rad = 40.0;
+  final rounded = img.Image(width: logo.width, height: logo.height, numChannels: 4);
+  for (var y = 0; y < logo.height; y++) {
+    for (var x = 0; x < logo.width; x++) {
+      final dx = math.max(0.0, math.max(rad - x, x - (logo.width - 1 - rad)));
+      final dy = math.max(0.0, math.max(rad - y, y - (logo.height - 1 - rad)));
+      final d = math.sqrt(dx * dx + dy * dy) - rad;
+      final a = d <= -0.5 ? 1.0 : (d >= 0.5 ? 0.0 : 0.5 - d);
+      final p = logo.getPixel(x, y);
+      rounded.setPixelRgba(x, y, p.r, p.g, p.b, (a * 255).round());
+    }
+  }
+  File('../docs/logo.png').writeAsBytesSync(img.encodePng(rounded));
   stdout.writeln('Icone scritte: macOS (7), Windows (.ico), assets/brand/icon.png, docs/icona.png, ../docs/logo.png');
 }

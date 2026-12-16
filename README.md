@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="220" alt="OpenModuler logo">
+  <img src="docs/logo.png" width="280" alt="OpenModuler logo">
 </p>
 
 <h1 align="center">OpenModuler</h1>
