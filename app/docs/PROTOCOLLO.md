@@ -41,6 +41,7 @@ F0 7D 4F 4D 01 01 01 01 F7          (chk = 01 ^ 01 ^ 01 = 01)
 | Tipo | Codifica |
 |---|---|
 | `u8`, `u16` | interi senza segno, **little-endian** |
+| `i8` | intero con segno a 8 bit (complemento a due: −4 = `FC`) |
 | `f32` | float IEEE-754 a 32 bit, little-endian (come `float` sullo STM32) |
 | `str` | 1 byte di lunghezza + caratteri UTF-8 (in pratica ASCII maiuscolo), **massimo 32 byte** |
 | `id3` | 3 caratteri ASCII dell'id del modulo (`"DLY"`); `00 00 00` = slot vuoto |
@@ -63,6 +64,7 @@ Richieste app → pedale: `0x01`…`0x3F`. Risposta con dati: **comando | 0x40**
 | `16` | SELECT_SONG | `u8` brano | ACK |
 | `17` | LIVE_SONG | BRANO (copia di lavoro del brano, non salvata; seleziona il brano se serve) | ACK |
 | `18` | GET_LIVE | — | `58` BRANO (copia di lavoro del brano attuale) |
+| `19` | SET_MASTER | `i8` volume generale in dB (il pedale lo limita ai valori di INFO) | ACK |
 | `60` | STATO | *(spontaneo, `seq` = 0, dal pedale)* | — |
 
 ### INFO (`41`)
@@ -75,6 +77,8 @@ u8  CPU base in % (10)
 u8  CPU massima in % (100)
 u8  numero di moduli effetto
 u8  numero di brani nella setlist attuale
+i8  volume generale minimo in dB (−30)   ┐ dal firmware 0.5.1; se mancano,
+i8  volume generale massimo in dB (+12)  ┘ il volume non si regola dall'app
 ```
 
 ### MODULO (`42`) — il catalogo
@@ -127,7 +131,9 @@ u8 flag      (bit 0 = bypass, bit 1 = modifiche non salvate)
 u8 scena     (0 = A … 3 = D)
 u8 modifiche contatore 0…255 delle modifiche fatte SUL PEDALE (encoder, ON/OFF, LISTA, SALVA):
              se cambia, l'app rilegge la copia di lavoro con GET_LIVE
+i8 volume    volume generale in dB (encoder in LIVE o SET_MASTER)
 ```
+I byte in fondo a INFO e STATO si aggiungono senza cambiare versione: chi legge ignora quelli che non conosce e tratta come assenti quelli che mancano.
 Se nel frattempo lo stato torna uguale all'ultimo inviato, non arriva nulla.
 
 ### ACK (`7E`) — esiti

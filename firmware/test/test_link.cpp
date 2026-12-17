@@ -149,8 +149,9 @@ static void TestProtocol()
     Reply r = Decode(sent[0]);
     CHECK(r.cmd == 0x41 && r.seq == 1);
     CHECK(r.data[0] == 1);                                    // versione
-    CHECK(r.data[r.data.size() - 2] == uint8_t(ui::FxCount())); // moduli
-    CHECK(r.data.back() == 20);                                // brani
+    CHECK(r.data[r.data.size() - 4] == uint8_t(ui::FxCount())); // moduli
+    CHECK(r.data[r.data.size() - 3] == 20);                     // brani
+    CHECK(int8_t(r.data[r.data.size() - 2]) == ui::T::kMasterMinDb && int8_t(r.data.back()) == ui::T::kMasterMaxDb);
 
     // il log in mezzo non disturba, un checksum sbagliato viene ignorato
     sent.clear();
@@ -232,6 +233,13 @@ static void TestProtocol()
     CHECK(Ask(0x14, full).data[0] == link::status::kCpuOver);
     CHECK(Ask(0x33).data[0] == link::status::kUnknownCommand);
 
+    // volume generale dall'app: limitato, e lo STATO lo riporta (ultimo byte, con segno)
+    CHECK(Ask(0x19, {uint8_t(int8_t(-7))}).data[0] == link::status::kOk);
+    CHECK(u.MasterDb() == -7);
+    CHECK(Ask(0x19, {100}).data[0] == link::status::kOk);
+    CHECK(u.MasterDb() == ui::T::kMasterMaxDb);
+    CHECK(Ask(0x19, {0}).data[0] == link::status::kOk && u.MasterDb() == 0);
+
     // STATO spontaneo quando cambia il brano
     sent.clear();
     lk.Poll(2000);
@@ -240,6 +248,11 @@ static void TestProtocol()
     lk.Poll(2100);
     CHECK(sent.size() == 1 && Decode(sent[0]).cmd == 0x60 && Decode(sent[0]).seq == 0);
     CHECK(Decode(sent[0]).data[0] == 1);
+    CHECK(Decode(sent[0]).data.size() == 5);
+    sent.clear();
+    u.SetMasterDb(-3, 2200);
+    lk.Poll(2200);
+    CHECK(sent.size() == 1 && int8_t(Decode(sent[0]).data[4]) == -3);
 }
 
 static void TestStore()

@@ -59,6 +59,7 @@ class Ui
     // volume generale dell'uscita effetti, in dB (encoder in LIVE). Non fa parte dei preset.
     int   MasterDb() const { return master_db_; }
     float MasterGain() const;  // lineare
+    void  SetMasterDb(int db, uint32_t now);  // dall'app (limitato a kMasterMinDb..kMasterMaxDb)
 
     // ---- comandi dall'app (USB, link/link.h). Non contano come modifiche fatte sul pedale.
     // la setlist è cambiata tutta (nuovi brani): riparte dal brano `song` (limitato ai brani presenti)
@@ -129,7 +130,7 @@ class Ui
     uint32_t beat0_ = 0;
     bool     beat_  = false;
 
-    enum class Overlay : uint8_t { None, Song, End, Start, Volume };
+    enum class Overlay : uint8_t { None, Song, Volume };
     Overlay  overlay_ = Overlay::None;
     int      overlay_dir_ = 0;
     uint32_t overlay_until_ = 0;

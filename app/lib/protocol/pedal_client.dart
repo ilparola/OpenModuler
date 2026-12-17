@@ -151,6 +151,9 @@ class PedalClient {
   /// La copia di lavoro del brano attuale sul pedale (con le modifiche fatte con l'encoder).
   Future<(int, Song)> readLive(Catalog c) async => decodeSong((await request(Cmd.getLive)).payload, c);
 
+  /// Volume generale in dB (non fa parte dei preset). Il pedale lo limita ai suoi valori.
+  Future<void> setMaster(int db) => request(Cmd.setMaster, Uint8List.fromList([db & 0xFF]));
+
   /// Porta il pedale sul brano [index].
   Future<void> selectSong(int index) => request(Cmd.selectSong, Uint8List.fromList([index]));
 

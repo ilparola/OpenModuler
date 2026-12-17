@@ -77,8 +77,8 @@ Collegamenti con fili sulla breadboard. I numeri sono i **pin fisici** del Daisy
 Fili corti, sotto i 15 cm: la SPI va a 25 MHz. Alimentazione: basta l'USB.
 
 **Cosa provare (tappe 3 e 4: interfaccia ed effetti):**
-- **LIVE**: titolo del brano, puntino che batte il tempo, icone degli effetti attorno. Girando la manopola si regola il **volume generale** dell'uscita effetti (da −30 a +12 dB, 1 dB a scatto, schermata VOLUME per 1,5 s). Il volume non fa parte dei preset e per ora riparte da 0 dB a ogni accensione.
-- **FS2** tap → brano successivo (schermata grande col numero per 1,5 s), tenuto → precedente; FS2 + FS1 → scena. **FS1** → anello rosso BYPASS. Dopo l'ultimo brano: FINE SETLIST.
+- **LIVE**: titolo del brano, puntino che batte il tempo, icone degli effetti attorno. Girando la manopola si regola il **volume generale** dell'uscita effetti (da −30 a +12 dB, 1 dB a scatto, schermata VOLUME per 1,5 s). Il volume non fa parte dei preset, si regola anche dall'app e per ora riparte da 0 dB a ogni accensione.
+- **FS2** tap → brano successivo (schermata grande col numero per 1,5 s), tenuto → precedente; FS2 + FS1 → scena. **FS1** → anello rosso BYPASS. La setlist è un anello: dopo l'ultimo brano torna il primo, e indietro dal primo si va all'ultimo.
 - **Click in LIVE** → **BANCO**: girando si scorrono gli 8 slot e ESCI.
   - Click su uno slot con effetto → **EFFETTO**: ON/OFF, i parametri, CAMBIA EFFETTO, ESCI.
   - Click su un parametro → **MANOPOLA**: girando cambia il valore (girando veloce accelera), click = OK.

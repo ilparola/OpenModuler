@@ -256,10 +256,16 @@ static void TestUi()
     for(int i = 0; i < 4; i++)
         ui.OnFootswitch(FsEvent::Next, t);
     CHECK(ui.SongIndex() == 5 && ui.Bypassed());
-    // oltre l'ultimo brano non si va
+    // la setlist è un anello: dopo l'ultimo torna il primo, prima del primo c'è l'ultimo
     for(int i = 0; i < 30; i++)
         ui.OnFootswitch(FsEvent::Next, t);
+    CHECK(ui.SongIndex() == (5 + 30) % kDemoCount);
+    while(ui.SongIndex() != 0)
+        ui.OnFootswitch(FsEvent::Next, t);
+    ui.OnFootswitch(FsEvent::Prev, t);
     CHECK(ui.SongIndex() == kDemoCount - 1);
+    ui.OnFootswitch(FsEvent::Next, t);
+    CHECK(ui.SongIndex() == 0);
 
     // doppio click = ESCI / ANNULLA del contesto
     ui.Init(songs, kDemoCount, t);

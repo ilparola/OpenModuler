@@ -307,8 +307,10 @@ void Link::Handle(uint8_t c, uint8_t seq, const uint8_t* d, int n, uint32_t now)
             w.u8(ui::T::kCpuMax);
             w.u8(uint32_t(ui::FxCount()));
             w.u8(uint32_t(live_->count));
+            w.u8(uint8_t(int8_t(ui::T::kMasterMinDb)));  // volume generale: limiti in dB (con segno)
+            w.u8(uint8_t(int8_t(ui::T::kMasterMaxDb)));
             Send(c | cmd::kReply, seq, out, w.n);
-            state_sig_ = 0xFFFFFFFFu;  // al prossimo Poll manda anche lo stato
+            state_sig_ = ~0ull;  // al prossimo Poll manda anche lo stato
             return;
         }
         case cmd::kGetModule:
@@ -473,6 +475,14 @@ void Link::Handle(uint8_t c, uint8_t seq, const uint8_t* d, int n, uint32_t now)
             ui_->SelectSong(i, now);
             return Ack(seq, status::kOk);
         }
+        case cmd::kSetMaster:  // volume generale in dB, i8 (non fa parte dei preset, non va in flash)
+        {
+            const int db = int(int8_t(uint8_t(r.u8())));
+            if(!r.ok)
+                return Ack(seq, status::kBadFormat);
+            ui_->SetMasterDb(db, now);
+            return Ack(seq, status::kOk);
+        }
         default: return Ack(seq, status::kUnknownCommand);
     }
 }
@@ -483,12 +493,14 @@ void Link::Poll(uint32_t now)
         return;
     const uint32_t flags = (ui_->Bypassed() ? 1u : 0u) | (ui_->Dirty() ? 2u : 0u);
     const uint32_t edits = ui_->EditCount() & 0xFF;
-    const uint32_t sig   = uint32_t(ui_->SongIndex()) | flags << 8 | uint32_t(ui_->Scene()) << 16 | edits << 24;
+    const uint8_t  vol   = uint8_t(int8_t(ui_->MasterDb()));
+    const uint64_t sig   = uint64_t(ui_->SongIndex()) | flags << 8 | uint64_t(ui_->Scene()) << 16 | uint64_t(edits) << 24
+                         | uint64_t(vol) << 32;
     if(sig == state_sig_ || now - state_sent_ < 30)  // al massimo ~30 messaggi al secondo
         return;
     state_sig_  = sig;
     state_sent_ = now;
-    const uint8_t d[4] = {uint8_t(ui_->SongIndex()), uint8_t(flags), uint8_t(ui_->Scene()), uint8_t(edits)};
+    const uint8_t d[5] = {uint8_t(ui_->SongIndex()), uint8_t(flags), uint8_t(ui_->Scene()), uint8_t(edits), vol};
     Send(cmd::kState, 0, d, sizeof(d));
 }
 }  // namespace om::link

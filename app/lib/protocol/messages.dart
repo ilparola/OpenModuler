@@ -22,6 +22,7 @@ abstract final class Cmd {
   static const selectSong = 0x16;
   static const liveSong = 0x17;
   static const getLive = 0x18;
+  static const setMaster = 0x19; // volume generale in dB (i8)
 
   static const reply = 0x40; // risposta con dati = richiesta | 0x40
   static const state = 0x60; // spontaneo: stato del pedale cambiato
@@ -127,9 +128,15 @@ class PedalInfo {
     required this.cpuMax,
     required this.moduleCount,
     required this.songCount,
+    this.masterMin,
+    this.masterMax,
   });
   final int protocol, slots, maxSongs, cpuBase, cpuMax, moduleCount, songCount;
   final String firmware;
+
+  /// Limiti del volume generale in dB; null se il firmware non permette di regolarlo dall'app.
+  final int? masterMin, masterMax;
+  bool get hasMaster => masterMin != null && masterMax != null;
 
   Uint8List encode() => (ByteWriter()
         ..u8(protocol)
@@ -139,7 +146,9 @@ class PedalInfo {
         ..u8(cpuBase)
         ..u8(cpuMax)
         ..u8(moduleCount)
-        ..u8(songCount))
+        ..u8(songCount)
+        ..u8((masterMin ?? 0) & 0xFF)
+        ..u8((masterMax ?? 0) & 0xFF))
       .bytes();
 
   factory PedalInfo.decode(Uint8List d) {
@@ -153,6 +162,8 @@ class PedalInfo {
       cpuMax: r.u8(),
       moduleCount: r.u8(),
       songCount: r.u8(),
+      masterMin: r.done ? null : _i8(r.u8()),
+      masterMax: r.done ? null : _i8(r.u8()),
     );
   }
 }
@@ -283,8 +294,20 @@ Uint8List encodeSetParam(int song, int slot, int param, double value) => (ByteWr
     .bytes();
 
 // ---------------------------------------------------------------- STATO (spontaneo)
+int _i8(int b) => b >= 0x80 ? b - 0x100 : b;
+
 class PedalState {
-  const PedalState({required this.song, required this.bypass, required this.dirty, required this.scene, this.edits = 0});
+  const PedalState({
+    required this.song,
+    required this.bypass,
+    required this.dirty,
+    required this.scene,
+    this.edits = 0,
+    this.masterDb,
+  });
+
+  /// Volume generale in dB (null con un firmware che non lo riporta).
+  final int? masterDb;
   final int song, scene;
   final bool bypass, dirty;
 
@@ -295,13 +318,15 @@ class PedalState {
         ..u8(song)
         ..u8((bypass ? 1 : 0) | (dirty ? 2 : 0))
         ..u8(scene)
-        ..u8(edits))
+        ..u8(edits)
+        ..u8((masterDb ?? 0) & 0xFF))
       .bytes();
 
   factory PedalState.decode(Uint8List d) {
     final r = ByteReader(d);
     final song = r.u8(), f = r.u8(), scene = r.u8();
     final edits = r.done ? 0 : r.u8();
-    return PedalState(song: song, bypass: f & 1 != 0, dirty: f & 2 != 0, scene: scene, edits: edits);
+    final master = r.done ? null : _i8(r.u8());
+    return PedalState(song: song, bypass: f & 1 != 0, dirty: f & 2 != 0, scene: scene, edits: edits, masterDb: master);
   }
 }

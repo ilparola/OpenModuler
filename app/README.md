@@ -15,6 +15,7 @@ App desktop (Flutter) per preparare le setlist del pedale OpenModuler: brani, BP
   - Muovi un parametro e lo senti subito; dopo un secondo di pausa viene salvato anche sul pedale.
   - Aggiungi, togli o sposti brani e la setlist sul pedale si aggiorna da sola.
   - Giri l'encoder sul pedale e il valore cambia anche nell'app.
+  - In alto a destra c'è il **volume generale** del pedale (−30…+12 dB), lo stesso dell'encoder nella schermata LIVE.
 - **Preset:** per ognuno degli 8 slot l'effetto (o nessuno), ON/OFF e i parametri con limiti, passi, unità e opzioni **del firmware**. Gli slot si scambiano trascinandoli.
 - **CPU stimata** come sul pedale: 10 % di base + il costo di ogni slot occupato, massimo 100 %. Un effetto che sforerebbe il budget non si può scegliere.
 - **Anteprima del display** 240×240 (schermate LIVE e BANCO), disegnata con le stesse regole di `simulator/ui.js` e il font Inter: il puntino batte al BPM del brano.

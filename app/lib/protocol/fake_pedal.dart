@@ -31,6 +31,7 @@ class FakePedal implements MidiTransport {
   /// Copia di lavoro del brano attuale (come Ui::work_ nel firmware); null = uguale al salvato.
   Song? work;
   int edits = 0;
+  int masterDb = 0;
   bool get dirty => work != null;
   Song get currentWork => work ?? setlist.songs[current];
 
@@ -90,7 +91,7 @@ class FakePedal implements MidiTransport {
   bool _stateAfter = false;
 
   void _emitState() {
-    final st = PedalState(song: current, bypass: bypass, dirty: dirty, scene: 0, edits: edits);
+    final st = PedalState(song: current, bypass: bypass, dirty: dirty, scene: 0, edits: edits, masterDb: masterDb);
     _out.add(encodeFrame(Frame(Cmd.state, 0, st.encode())));
   }
 
@@ -112,6 +113,8 @@ class FakePedal implements MidiTransport {
                 cpuMax: catalog.cpuMax,
                 moduleCount: catalog.modules.length,
                 songCount: setlist.songs.length,
+                masterMin: -30,
+                masterMax: 12,
               ).encode());
         case Cmd.getModule:
           final i = ByteReader(f.payload).u8();
@@ -187,6 +190,11 @@ class FakePedal implements MidiTransport {
             ..title = s!.title
             ..bpm = s.bpm;
           work = s;
+          _stateAfter = true;
+          return _ack(f, Status.ok);
+        case Cmd.setMaster:
+          final b = ByteReader(f.payload).u8();
+          masterDb = (b >= 0x80 ? b - 0x100 : b).clamp(-30, 12);
           _stateAfter = true;
           return _ack(f, Status.ok);
         case Cmd.getLive:

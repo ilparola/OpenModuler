@@ -652,6 +652,41 @@ class AppState extends ChangeNotifier {
     }();
   }
 
+  // ------------------------------------------------------------ volume generale
+  int? _masterWant; // valore scelto nell'app e non ancora confermato dallo STATO
+  bool _masterBusy = false;
+
+  /// Il pedale permette di regolare il volume generale dall'app (firmware 0.5.1 o più recente).
+  bool get hasMaster => connected && (pedalInfo?.hasMaster ?? false);
+  int get masterDb => _masterWant ?? pedalState?.masterDb ?? 0;
+  int get masterMin => pedalInfo?.masterMin ?? -30;
+  int get masterMax => pedalInfo?.masterMax ?? 12;
+
+  /// Volume generale del pedale in dB (come girare l'encoder in LIVE). Non fa parte dei preset.
+  void setMaster(int db) {
+    if (!hasMaster) return;
+    _masterWant = db.clamp(masterMin, masterMax);
+    notifyListeners();
+    if (_masterBusy) return;
+    _masterBusy = true;
+    () async {
+      int? sent;
+      while (_masterWant != null && _masterWant != sent && client != null) {
+        sent = _masterWant;
+        try {
+          await client!.setMaster(sent!);
+        } catch (e) {
+          pedalStatus = 'Volume non arrivato: $e';
+        }
+        await Future<void>.delayed(timing.liveGap);
+      }
+      _masterBusy = false;
+      // da qui in poi vale quello che dice il pedale (STATO)
+      if (_masterWant == sent) _masterWant = null;
+      notifyListeners();
+    }();
+  }
+
   /// Salva subito sul pedale le modifiche in attesa.
   Future<void> flushPedal() => _syncNow();
 

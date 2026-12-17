@@ -344,6 +344,10 @@ class _HomePageState extends State<HomePage> {
     final problems = s.setlist.problems(s.catalog);
     final t = Theme.of(context).textTheme;
     return ListView(padding: const EdgeInsets.all(20), children: [
+      if (s.hasMaster) ...[
+        _MasterVolume(state: s),
+        const SizedBox(height: 16),
+      ],
       Center(
         child: SegmentedButton<DisplayMode>(
           showSelectedIcon: false,
@@ -429,6 +433,41 @@ class _HomePageState extends State<HomePage> {
         TextButton(onPressed: _showLog, child: const Text('Log del pedale', style: TextStyle(fontSize: 12))),
       ]),
     );
+  }
+}
+
+/// Volume generale del pedale (come l'encoder in LIVE): da −30 a +12 dB, 1 dB a scatto.
+class _MasterVolume extends StatelessWidget {
+  const _MasterVolume({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = state.masterDb;
+    final t = db == 0 ? '0 dB' : '${db > 0 ? '+' : '−'}${db.abs()} dB';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Text('Volume generale', style: Theme.of(context).textTheme.labelLarge),
+        const Spacer(),
+        Text(t, style: TextStyle(fontWeight: FontWeight.w800, color: db > 0 ? DC.warn : DC.ok)),
+        IconButton(
+          tooltip: 'Riporta a 0 dB',
+          visualDensity: VisualDensity.compact,
+          onPressed: db == 0 ? null : () => state.setMaster(0),
+          icon: const Icon(Icons.restart_alt, size: 18),
+        ),
+      ]),
+      Slider(
+        min: state.masterMin.toDouble(),
+        max: state.masterMax.toDouble(),
+        divisions: state.masterMax - state.masterMin,
+        value: db.clamp(state.masterMin, state.masterMax).toDouble(),
+        activeColor: db > 0 ? DC.warn : DC.ok,
+        onChanged: (v) => state.setMaster(v.round()),
+      ),
+      Text('Come girare l\'encoder in LIVE. Non fa parte dei preset.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DC.dim)),
+    ]);
   }
 }
 

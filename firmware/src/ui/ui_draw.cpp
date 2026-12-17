@@ -429,7 +429,6 @@ void Ui::DrawOverlay(Gfx& g) const
         DrawVolume(g);
         return;
     }
-    if(overlay_ == Overlay::Song)
     {
         if(overlay_dir_ > 0)
             g.Tri(112, 40, 112, 60, 130, 50, C::fg);
@@ -445,11 +444,6 @@ void Ui::DrawOverlay(Gfx& g) const
         const int n = Wrap(g, up, F::kFont_l, 170, lines);
         for(int i = 0; i < n; i++)
             g.Text(lines[i], 120, 172 + float(i) * 22, F::kFont_l, C::fg);
-    }
-    else
-    {
-        g.Text(overlay_ == Overlay::End ? "FINE" : "INIZIO", 120, 110, F::kFont_xxl, C::warn);
-        g.Text("SETLIST", 120, 146, F::kFont_m, C::dim);
     }
 }
 

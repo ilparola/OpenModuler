@@ -64,7 +64,7 @@ uint32_t         flash_area = 0;            // area dell'ultima copia buona (0 =
 uint32_t         flash_seq  = 0;
 om::ui::Ui   ui;
 om::link::Link app_link;
-constexpr const char* kFirmware = "0.5";
+constexpr const char* kFirmware = "0.5.1";
 
 // byte ricevuti dalla seriale USB (interrupt) → loop principale
 constexpr uint32_t kRxSize = 4096;

@@ -100,17 +100,11 @@ void Ui::Emit(const char* fmt, ...) const
 
 void Ui::GoSong(int dir, uint32_t now)
 {
-    const int  n         = song_ + dir;
+    // la setlist è un anello: dopo l'ultimo brano torna il primo, prima del primo l'ultimo
+    const int  n         = ((song_ + dir) % count_ + count_) % count_;
     const bool was_dirty = dirty_;
     mode_                = Mode::Live;
     Changed();
-    if(n < 0 || n >= count_)
-    {
-        overlay_       = dir > 0 ? Overlay::End : Overlay::Start;
-        overlay_until_ = now + T::kSongOverlayMs;
-        Emit(dir > 0 ? "Fine setlist" : "Inizio setlist");
-        return;
-    }
     LoadSong(n, now);
     overlay_       = Overlay::Song;
     overlay_dir_   = dir;
@@ -171,6 +165,21 @@ void Ui::SavedFromApp()
 }
 
 float Ui::MasterGain() const { return powf(10.f, float(master_db_) / 20.f); }
+
+void Ui::SetMasterDb(int db, uint32_t now)
+{
+    db = Clamp(db, T::kMasterMinDb, T::kMasterMaxDb);
+    if(db == master_db_)
+        return;
+    master_db_ = db;
+    if(mode_ == Mode::Live)  // come girando l'encoder: la schermata del volume per un attimo
+    {
+        overlay_       = Overlay::Volume;
+        overlay_until_ = now + T::kVolumeOverlayMs;
+    }
+    Changed();
+    Emit("Volume %+d dB (app)", db);
+}
 
 // -------------------------------------------------- encoder
 void Ui::EncRotate(int d, uint32_t now)

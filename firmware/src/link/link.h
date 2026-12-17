@@ -22,6 +22,7 @@ namespace cmd
 constexpr uint8_t kHello = 0x01, kGetModule = 0x02, kGetSetlist = 0x03, kGetSong = 0x04;
 constexpr uint8_t kWriteBegin = 0x10, kWriteSong = 0x11, kWriteCommit = 0x12, kWriteAbort = 0x13;
 constexpr uint8_t kPutSong = 0x14, kSetParam = 0x15, kSelectSong = 0x16, kLiveSong = 0x17, kGetLive = 0x18;
+constexpr uint8_t kSetMaster = 0x19;
 constexpr uint8_t kReply = 0x40, kState = 0x60, kAck = 0x7E;
 }  // namespace cmd
 
@@ -78,7 +79,7 @@ class Link
     bool    writing_ = false;
     uint8_t got_[(ui::kMaxSongs + 7) / 8] = {};
 
-    uint32_t state_sig_  = 0xFFFFFFFFu;
+    uint64_t state_sig_  = ~0ull;
     uint32_t state_sent_ = 0;
 };
 }  // namespace om::link

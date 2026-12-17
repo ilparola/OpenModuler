@@ -54,6 +54,14 @@ void main() {
       expect(back.$2.slots[0]!.params['rate'], closeTo(9.0, 1e-4));
       expect(s.pedalState!.dirty, isFalse);
 
+      // volume generale
+      s.setMaster(-4);
+      await wait();
+      expect(s.pedalState!.masterDb, -4);
+      s.setMaster(0);
+      await wait();
+      expect(s.pedalState!.masterDb, 0);
+
       // un brano in più: la setlist sul pedale si aggiorna da sola
       s.addSong();
       s.setTitle('Quattro');

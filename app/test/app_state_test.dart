@@ -129,6 +129,18 @@ void main() {
     await settle();
     expect(s.song.slots[0]!.params['time'], 640);
 
+    // volume generale: arriva al pedale e lo STATO lo riporta
+    expect(s.hasMaster, isTrue);
+    s.setMaster(-6);
+    s.setMaster(-7); // trascinando: conta l'ultimo
+    await settle();
+    expect(pedal.masterDb, -7);
+    expect(s.pedalState!.masterDb, -7);
+    expect(s.masterDb, -7);
+    s.setMaster(50);
+    await settle();
+    expect(pedal.masterDb, 12);
+
     // un'altra setlist della libreria: il pedale non la segue più
     await s.openEntry(s.entries.firstWhere((e) => e.name == 'TOUR 2026').path);
     expect(s.linked, isFalse);
