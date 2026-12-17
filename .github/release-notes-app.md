@@ -3,7 +3,7 @@ Desktop app to prepare setlists for the OpenModuler pedal and load them onto it 
 | System | Download |
 |---|---|
 | Windows 10 and 11 (64-bit) | `OpenModuler-Windows.zip` |
-| macOS 11 or later (Apple silicon and Intel) | `OpenModuler-macOS.zip` |
+| macOS 12 or later (Apple silicon and Intel) | `OpenModuler-macOS.zip` |
 | Linux x64 (GTK 3) | `OpenModuler-Linux.tar.gz` |
 
 The connection to the pedal has been tested on macOS. On Windows and Linux it still needs testing: if something doesn't work, please [open an issue](https://github.com/ilparola/OpenModuler/issues).
