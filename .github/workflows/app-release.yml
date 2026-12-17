@@ -1,0 +1,91 @@
+# Compila l'app desktop per Windows, macOS e Linux.
+# - Su una pull request che tocca app/: compila soltanto, per controllare che funzioni.
+# - Con un tag app-vX.Y.Z (es. app-v0.2.0): compila e pubblica una release con i tre file.
+#   I nomi dei file non cambiano tra una versione e l'altra, così il link
+#   .../releases/latest/download/OpenModuler-Windows.zip porta sempre all'ultima.
+name: App desktop
+
+on:
+  push:
+    tags: ['app-v*']
+  pull_request:
+    paths: ['app/**', '.github/workflows/app-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.38.9'
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter test
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, target: windows, file: OpenModuler-Windows.zip }
+          - { os: macos-15, target: macos, file: OpenModuler-macOS.zip }
+          - { os: ubuntu-22.04, target: linux, file: OpenModuler-Linux.tar.gz }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: app, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Dipendenze di Linux
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.target }} --release
+      - name: Impacchetta (Windows)
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          Rename-Item build/windows/x64/runner/Release OpenModuler
+          Compress-Archive -Path build/windows/x64/runner/OpenModuler -DestinationPath ../${{ matrix.file }}
+      - name: Impacchetta (macOS)
+        if: matrix.target == 'macos'
+        run: |
+          mkdir -p pacco
+          ditto build/macos/Build/Products/Release/openmoduler.app pacco/OpenModuler.app
+          codesign --verify --deep --strict pacco/OpenModuler.app
+          ditto -c -k --keepParent pacco/OpenModuler.app ../${{ matrix.file }}
+      - name: Impacchetta (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          mv build/linux/x64/release/bundle build/linux/x64/release/OpenModuler
+          tar -czf ../${{ matrix.file }} -C build/linux/x64/release OpenModuler
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.target }}', path: '${{ matrix.file }}', if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --title "OpenModuler app ${TAG#app-v}" \
+            --notes-file .github/release-notes-app.md \
+            --latest
